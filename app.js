@@ -184,7 +184,7 @@ function bindEvents() {
 
   $('waveDir').addEventListener('change', (e) => { state.waveDir = e.target.value; bumpSeq(); refreshUI(); });
   $('powerBtn').addEventListener('click', () => { state.power = !state.power; bumpSeq(); refreshUI(); });
-  $('motionChk').addEventListener('change', (e) => { state.motion = e.target.checked; });
+  $('motionChk').addEventListener('change', (e) => { state.motion = e.target.checked; updateJapanese(); });
 
   $('modeSingle').addEventListener('click', () => setView('single'));
   $('modeAudience').addEventListener('click', () => setView('audience'));
