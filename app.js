@@ -340,7 +340,7 @@ function buildJp(mode) {
 
   const artist = state.artist.trim() || 'アーティスト（未定）';
   const song = state.song.trim() || '曲名（未定）';
-  const venue = state.venue.trim() || '会場（未定）';
+  const venue = state.venue.trim() || '未定';
   const pat = PATTERNS.find((p) => p.id === state.pattern);
   const col = jpColorName(state.r, state.g, state.b);
 
@@ -394,7 +394,7 @@ function buildJp(mode) {
 function buildKo() {
   const artist = state.artist.trim() || '아티스트(미정)';
   const song = state.song.trim() || '곡 제목(미정)';
-  const venue = state.venue.trim() || '공연장(미정)';
+  const venue = state.venue.trim() || '미정';
   const pat = PATTERNS.find((p) => p.id === state.pattern);
   const col = jpColorName(state.r, state.g, state.b);
 
