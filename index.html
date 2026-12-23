@@ -64,7 +64,10 @@
               <div class="vp-error" id="vpError" hidden>
                 <strong>3D 화면을 표시할 수 없습니다</strong>
                 <span class="err-msg" id="vpErrMsg"></span>
-                <button type="button" class="btn" onclick="location.reload()">새로고침</button>
+                <div class="row" style="justify-content:center">
+                  <button type="button" class="btn" id="vpRetry">다시 시도</button>
+                  <button type="button" class="btn" onclick="location.reload()">새로고침</button>
+                </div>
               </div>
             </div>
             <div class="viewer-foot">

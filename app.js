@@ -209,6 +209,7 @@ function bindEvents() {
   $('copyJp').addEventListener('click', (e) => copyText(buildJp('plain').join('\n'), e.currentTarget));
   $('copyJson').addEventListener('click', (e) => copyText($('jsonOut').textContent, e.currentTarget));
   $('copyHex').addEventListener('click', (e) => copyText($('hexBytes').textContent.trim(), e.currentTarget));
+  $('vpRetry').addEventListener('click', () => retryLoadThree());
 
   $$('.tab').forEach((btn) => btn.addEventListener('click', () => setTab(btn.dataset.tab)));
 }
@@ -453,25 +454,72 @@ function showVpError(message) {
   $('vpLoading').hidden = true;
 }
 
-async function loadThree() {
-  try {
-    const [THREE, oc] = await Promise.all([
+/* CDN이 하나 실패해도 다른 CDN으로 이어서 시도한다.
+   (jsdelivr +esm / esm.sh는 내부 import까지 다시 써 주므로 importmap 없이도 동작) */
+const CDN_SETS = [
+  {
+    name: 'importmap (jsdelivr)',
+    load: () => Promise.all([
       import('three'),
       import('three/addons/controls/OrbitControls.js')
-    ]);
-    T = THREE;
-    OrbitControls = oc.OrbitControls;
-  } catch (err) {
-    console.error('Three.js import failed:', err);
-    showVpError('Three.js 모듈을 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침해 주세요.');
+    ])
+  },
+  {
+    name: 'jsdelivr esm',
+    load: () => Promise.all([
+      import('https://cdn.jsdelivr.net/npm/three@0.169.0/+esm'),
+      import('https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/controls/OrbitControls.js/+esm')
+    ])
+  },
+  {
+    name: 'esm.sh',
+    load: () => Promise.all([
+      import('https://esm.sh/three@0.169.0'),
+      import('https://esm.sh/three@0.169.0/examples/jsm/controls/OrbitControls.js')
+    ])
+  }
+];
+
+let loadingThree = false;
+
+async function loadThree() {
+  if (threeReady || loadingThree) return;
+  loadingThree = true;
+  let lastErr = null;
+  for (const set of CDN_SETS) {
+    try {
+      const [THREE, oc] = await set.load();
+      T = THREE;
+      OrbitControls = oc.OrbitControls;
+      break;
+    } catch (err) {
+      lastErr = err;
+      console.warn('[three] 모듈 로딩 실패:', set.name, err);
+    }
+  }
+  loadingThree = false;
+
+  if (!T || !OrbitControls) {
+    const detail = lastErr && (lastErr.message || lastErr.name) ? ` (${lastErr.message || lastErr.name})` : '';
+    showVpError('Three.js 모듈을 불러오지 못했습니다' + detail + '. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.');
     return;
   }
+
   try {
     init3D();
   } catch (err) {
     console.error('3D init failed:', err);
+    T = null;
+    OrbitControls = null;
     showVpError('3D 장면을 초기화하지 못했습니다. 이 브라우저에서 WebGL을 사용할 수 없는 환경일 수 있습니다.');
   }
+}
+
+function retryLoadThree() {
+  if (threeReady || loadingThree) return;
+  $('vpError').hidden = true;
+  $('vpLoading').hidden = false;
+  loadThree();
 }
 
 function makeGlowTexture() {
