@@ -2,7 +2,7 @@
 
 콘서트 응원봉의 색·점등 패턴·BPM을 3D로 조작해 보는 교육용 웹 시뮬레이터입니다. 정보 교과의 제어·프로토콜(RGB, DMX-512, RF/BLE 중앙 제어) 원리와 일본어 교과의 콘서트 기획 표현을 함께 다룹니다.
 
-- 배포 주소: https://muhanu.github.io/concert-penlight-3d/
+- 배포 주소: https://muhanu.github.io/penlight-3d/
 
 ## 주요 기능
 
