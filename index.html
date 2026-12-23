@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#17688f">
-  <meta name="description" content="3D 응원봉 제어 시뮬레이터 — 콘서트 응원봉의 색, 점등 패턴, BPM을 조작하고 일본어로 설명하는 정보 × 일본어 융합 프로젝트">
-  <title>3D 응원봉 제어 시뮬레이터 | 정보 × 일본어</title>
-  <link rel="stylesheet" href="style.css?v=5">
+  <meta name="theme-color" content="#0e5f7a">
+  <meta name="description" content="r-906 LIVE 응원봉 제어 콘솔 — 색, 점등 패턴, 객석 매트릭스, 무대 조명을 한 화면에서 제어합니다.">
+  <title>r-906 LIVE · 응원봉 제어 콘솔</title>
+  <link rel="stylesheet" href="style.css?v=6">
   <script type="importmap">
   {
     "imports": {
@@ -19,48 +19,46 @@
 </head>
 <body>
   <div class="site-shell">
-    <div class="top-strip">
-      <span>콘서트 응원봉 제어 시뮬레이터</span>
-      <span>정보 × 일본어 융합 프로젝트 · 2026학년도 2학기 학교자율교육과정(일본어)</span>
-    </div>
-
     <header class="site-head">
       <div class="brand">
-        <div class="emblem" aria-hidden="true">光</div>
+        <div class="emblem" aria-hidden="true">R</div>
         <div class="brand-text">
-          <strong>3D 응원봉 제어 시뮬레이터</strong>
-          <small>CONCERT PENLIGHT CONTROL SIMULATOR</small>
+          <strong>r-906 LIVE</strong>
+          <small>응원봉 제어 콘솔</small>
         </div>
       </div>
       <div class="head-status">
-        <span>중앙 제어기 상태</span>
-        <strong id="headPower">POWER ON</strong>
+        <div><span>전원</span><strong id="headPower">ON</strong></div>
+        <div><span>큐</span><strong id="headCue">MANUAL</strong></div>
+        <div><span>BPM</span><strong id="headBpm">116</strong></div>
       </div>
     </header>
 
     <nav class="tabs" role="tablist" aria-label="페이지 구분">
-      <button type="button" class="tab active" id="tabBtnSim" data-tab="sim" role="tab" aria-selected="true">시뮬레이터</button>
-      <button type="button" class="tab" id="tabBtnLearn" data-tab="learn" role="tab" aria-selected="false">제어 원리 · 학습노트</button>
+      <button type="button" class="tab active" id="tabBtnConsole" data-tab="console" role="tab" aria-selected="true">콘솔</button>
+      <button type="button" class="tab" id="tabBtnLearn" data-tab="learn" role="tab" aria-selected="false">제어 원리</button>
     </nav>
 
     <main>
-      <section id="tabSim" class="tab-page" role="tabpanel">
+      <section id="tabConsole" class="tab-page" role="tabpanel">
         <div class="sim-grid">
           <div class="viewer-col">
             <div class="viewer-bar">
-              <div class="seg" role="group" aria-label="보기 모드">
-                <button type="button" class="btn active" id="modeSingle">단일 응원봉</button>
-                <button type="button" class="btn" id="modeAudience">객석 파도</button>
+              <div class="seg" role="group" aria-label="카메라 시점">
+                <button type="button" class="btn cam-btn active" data-cam="front">무대 정면</button>
+                <button type="button" class="btn cam-btn" data-cam="audience">객석 중앙</button>
+                <button type="button" class="btn cam-btn" data-cam="top">조감도</button>
+                <button type="button" class="btn cam-btn" data-cam="single">단일 응원봉</button>
               </div>
+              <button type="button" class="btn show-btn" id="autoBtn">자동 쇼 시작</button>
+              <span class="show-state mono" id="showState">MANUAL</span>
               <label class="chk"><input type="checkbox" id="motionChk"> 자동 흔들기</label>
-              <button type="button" class="btn" id="camReset">카메라 리셋</button>
-              <span class="viewer-info">드래그 회전 · 휠/핀치 확대</span>
+              <span class="viewer-info">드래그 회전 · 휠 확대</span>
             </div>
             <div class="viewport" id="viewport">
-              <canvas id="gl" aria-label="3D 응원봉 뷰포트"></canvas>
-              <div class="vp-label" id="vpLabel">VIEW 01 · SINGLE PENLIGHT</div>
-              <div class="vp-hint">Three.js r169 · WebGL</div>
-              <div class="vp-loading" id="vpLoading">3D 장면을 불러오는 중…</div>
+              <canvas id="gl" aria-label="3D 응원봉 무대 뷰포트"></canvas>
+              <div class="vp-label" id="vpLabel">CAM 01 · FRONT</div>
+              <div class="vp-loading" id="vpLoading">3D 장면 준비 중…</div>
               <div class="vp-error" id="vpError" hidden>
                 <strong>3D 화면을 표시할 수 없습니다</strong>
                 <span class="err-msg" id="vpErrMsg"></span>
@@ -71,8 +69,8 @@
               </div>
             </div>
             <div class="viewer-foot">
-              <span>모델 · 3D 프리미티브 조합 (손잡이, 스트랩 링, 전원 버튼, 반투명 글로브, LED 코어)</span>
-              <span>패턴 계산 · BPM 기준 실시간</span>
+              <span id="seatCount">객석 · 무대 빔 5기 · LED 백스크린</span>
+              <span>지금 보이는 화면은 실시간으로 계산됩니다.</span>
             </div>
           </div>
 
@@ -81,17 +79,17 @@
               <div class="panel-head"><span class="num">01</span>색상 · RGB</div>
               <div class="panel-body">
                 <div class="row">
-                  <input type="color" id="colorPicker" value="#2f7df6" aria-label="색상 선택">
-                  <input type="text" id="hexInput" class="mono" value="#2F7DF6" maxlength="7" spellcheck="false" aria-label="HEX 값">
+                  <input type="color" id="colorPicker" value="#22c8ff" aria-label="색상 선택">
+                  <input type="text" id="hexInput" class="mono" value="#22C8FF" maxlength="7" spellcheck="false" aria-label="HEX 값">
                   <span class="hint">RGB</span>
-                  <span class="mono" id="rgbText">47, 125, 246</span>
+                  <span class="mono" id="rgbText">34, 200, 255</span>
                 </div>
                 <div class="presets" id="presets"></div>
               </div>
             </div>
 
             <div class="panel">
-              <div class="panel-head"><span class="num">02</span>점등 패턴 · MODE</div>
+              <div class="panel-head"><span class="num">02</span>점등 패턴</div>
               <div class="panel-body">
                 <div class="pattern-grid" id="patternGrid"></div>
                 <div class="row wave-row">
@@ -106,76 +104,79 @@
             </div>
 
             <div class="panel">
-              <div class="panel-head"><span class="num">03</span>속도 · 밝기</div>
+              <div class="panel-head"><span class="num">03</span>BPM · 밝기</div>
               <div class="panel-body">
                 <div class="slider-row">
                   <label for="bpmRange">BPM</label>
-                  <input type="range" id="bpmRange" min="60" max="180" step="1" value="120">
-                  <output id="bpmOut" for="bpmRange">120 BPM</output>
+                  <input type="range" id="bpmRange" min="60" max="180" step="1" value="116">
+                  <output id="bpmOut" for="bpmRange">116 BPM</output>
+                </div>
+                <div class="row tap-row">
+                  <button type="button" class="btn tap-btn" id="tapBtn">탭 BPM</button>
+                  <span class="hint" id="tapInfo">박자에 맞춰 두드리면 BPM을 잽니다.</span>
                 </div>
                 <div class="slider-row">
                   <label for="dimRange">밝기</label>
-                  <input type="range" id="dimRange" min="0" max="100" step="1" value="85">
-                  <output id="dimOut" for="dimRange">85%</output>
+                  <input type="range" id="dimRange" min="0" max="100" step="1" value="88">
+                  <output id="dimOut" for="dimRange">88%</output>
                 </div>
               </div>
             </div>
 
             <div class="panel">
-              <div class="panel-head"><span class="num">04</span>전원 · 큐 시퀀스</div>
+              <div class="panel-head"><span class="num">04</span>전원 · 큐</div>
               <div class="panel-body">
                 <div class="row">
                   <button type="button" class="btn power-btn on" id="powerBtn">전원 ON</button>
-                  <span class="hint">큐를 누르면 색·패턴·BPM이 한 번에 바뀝니다.</span>
+                  <label for="artistInput" class="hint">무대 타이틀</label>
+                  <input type="text" id="artistInput" class="txt-input" value="r-906" maxlength="18" spellcheck="false" autocomplete="off">
                 </div>
                 <div class="cue-grid" id="cueGrid"></div>
+                <div class="progress"><div class="progress-fill" id="cueProgress"></div></div>
+                <div class="cue-info hint" id="cueInfo">큐를 누르면 색·패턴·BPM이 한 번에 바뀝니다.</div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head"><span class="num">05</span>헤드 모양</div>
+              <div class="panel-body">
+                <div class="shape-grid" id="shapeGrid"></div>
+                <p class="note">단일 응원봉 화면에서 헤드 크리스탈 모양이 바뀝니다.</p>
               </div>
             </div>
           </aside>
         </div>
 
         <div class="lower-grid">
-          <section class="panel" aria-label="일본어 설명">
-            <div class="panel-head"><span class="num">JP</span>일본어 설명 자동 생성</div>
+          <section class="panel" aria-label="객석 매트릭스">
+            <div class="panel-head"><span class="num">M</span>객석 매트릭스</div>
             <div class="panel-body">
-              <div class="jp-inputs">
-                <label>아티스트명
-                  <input type="text" id="artistInput" placeholder="아티스트명 (미정)" autocomplete="off">
-                </label>
-                <label>곡 제목
-                  <input type="text" id="songInput" placeholder="곡 제목 (미정)" autocomplete="off">
-                </label>
-                <label>공연장
-                  <input type="text" id="venueInput" placeholder="공연장 (예: 교세라돔 오사카)" autocomplete="off">
-                </label>
+              <div class="matrix-grid" id="matrixGrid"></div>
+              <div class="row matrix-text-row">
+                <label for="matrixText" class="hint">글자</label>
+                <input type="text" id="matrixText" class="txt-input mono" value="r-906" maxlength="14" spellcheck="false" autocomplete="off" aria-label="매트릭스 글자">
+                <span class="hint">입력하면 글자 모드로 바뀌어 객석에 글자가 흐릅니다.</span>
               </div>
-              <div class="jp-opts">
-                <label class="chk"><input type="checkbox" id="furiganaChk" checked> 후리가나 표시</label>
-                <label class="chk"><input type="checkbox" id="koChk" checked> 한국어 뜻</label>
-                <button type="button" class="btn tiny" id="copyJp">일본어 문장 복사</button>
-              </div>
-              <div class="jp-out" id="jpOut" lang="ja"></div>
-              <div class="ko-out" id="koOut" lang="ko"></div>
             </div>
           </section>
 
           <section class="panel" aria-label="DMX 채널과 제어 패킷">
-            <div class="panel-head"><span class="num">INFO</span>DMX-512 채널 · 제어 패킷</div>
+            <div class="panel-head"><span class="num">INFO</span>DMX 채널 · 제어 패킷</div>
             <div class="panel-body">
               <table class="dmx-table">
                 <thead>
                   <tr><th>채널</th><th>기능</th><th class="num">값</th><th class="num">HEX</th></tr>
                 </thead>
                 <tbody>
-                  <tr><td class="mono">Ch.1</td><td>Red</td><td class="num" id="dmxR">47</td><td class="num" id="dmxRH">2F</td></tr>
-                  <tr><td class="mono">Ch.2</td><td>Green</td><td class="num" id="dmxG">125</td><td class="num" id="dmxGH">7D</td></tr>
-                  <tr><td class="mono">Ch.3</td><td>Blue</td><td class="num" id="dmxB">246</td><td class="num" id="dmxBH">F6</td></tr>
-                  <tr><td class="mono">Ch.4</td><td>Dimmer (밝기)</td><td class="num" id="dmxD">217</td><td class="num" id="dmxDH">D9</td></tr>
+                  <tr><td class="mono">Ch.1</td><td>Red</td><td class="num" id="dmxR">34</td><td class="num" id="dmxRH">22</td></tr>
+                  <tr><td class="mono">Ch.2</td><td>Green</td><td class="num" id="dmxG">200</td><td class="num" id="dmxGH">C8</td></tr>
+                  <tr><td class="mono">Ch.3</td><td>Blue</td><td class="num" id="dmxB">255</td><td class="num" id="dmxBH">FF</td></tr>
+                  <tr><td class="mono">Ch.4</td><td>Dimmer (밝기)</td><td class="num" id="dmxD">224</td><td class="num" id="dmxDH">E0</td></tr>
                 </tbody>
               </table>
               <div class="kv">
-                <span>HEX</span><b id="hexOut">#2F7DF6</b>
-                <span>HSV</span><b id="hsvOut">H 213° S 91% V 96%</b>
+                <span>HEX</span><b id="hexOut">#22C8FF</b>
+                <span>HSV</span><b id="hsvOut">H 195° S 87% V 100%</b>
               </div>
               <div class="sub-head"><span>제어 패킷 예시 (JSON)</span><button type="button" class="btn tiny" id="copyJson">복사</button></div>
               <pre class="code" id="jsonOut"></pre>
@@ -189,17 +190,17 @@
 
       <section id="tabLearn" class="tab-page" role="tabpanel" hidden>
         <article class="learn">
-          <h2>제어 원리 · 학습노트</h2>
-          <p class="lead">이 시뮬레이터에서 쓰는 값을 실제 콘서트 조명·응원봉 제어가 어떻게 만드는지 정리했다.</p>
+          <h2>제어 원리</h2>
+          <p class="lead">이 콘솔에서 쓰는 값이 실제 콘서트 조명과 응원봉 제어에서 어떻게 만들어지는지 정리했다.</p>
 
           <h3>1. 색은 RGB 세 채널을 섞어서 만든다</h3>
-          <p>응원봉 안에는 빨강·초록·파랑 LED가 들어 있다. 세 LED의 밝기를 각각 0~255로 정하고 섞으면 거의 모든 색이 나온다. 이게 RGB 값이다. 예를 들어 R=255, G=0, B=0이면 빨강이고, R=47, G=125, B=246이면 파랑에 가까운 색이다.</p>
-          <p>밝기(Dimmer)는 세 LED를 전체적으로 얼마나 세게 켤지 정하는 값이다. 같은 색이라도 밝기 값만 낮추면 어두워진다. 이 시뮬레이터에서는 RGB(0~255)와 밝기(0~100%)를 따로 두고, 화면 아래 <code>Ch.1~Ch.4</code>에 0~255로 바꿔서 표시한다.</p>
+          <p>응원봉 안에는 빨강·초록·파랑 LED가 들어 있다. 세 LED의 밝기를 각각 0~255로 정하고 섞으면 거의 모든 색이 나온다. 이게 RGB 값이다. 예를 들어 R=255, G=0, B=0이면 빨강이고, R=34, G=200, B=255면 시안에 가까운 색이다.</p>
+          <p>밝기(Dimmer)는 세 LED를 전체적으로 얼마나 세게 켤지 정하는 값이다. 같은 색이라도 밝기 값만 낮추면 어두워진다. 이 콘솔에서는 RGB(0~255)와 밝기(0~100%)를 따로 두고, 화면 아래 <code>Ch.1~Ch.4</code>에 0~255로 바꿔서 표시한다.</p>
 
           <h3>2. 무대 조명 표준: DMX-512와 Art-Net</h3>
           <p>콘서트 조명은 보통 <b>DMX-512</b>(ANSI E1.11)라는 규격으로 제어한다. 케이블 한 가닥에 512개 채널이 지나가고, 채널 하나는 0~255, 즉 8비트 값이다. 조명 기구마다 채널을 몇 개씩 나눠 쓴다. 예를 들면 1번 조명은 Ch.1~Ch.4를 빨강·초록·파랑·밝기로 쓰는 식이다.</p>
           <p>무대가 멀거나 기구가 많으면 <b>Art-Net</b>으로 DMX 값을 이더넷(UDP 6454번 포트)에 실어 보낸다. 케이블을 수백 가닥 끌지 않고 네트워크 하나로 조명 수백 대를 묶을 수 있어서 편하다.</p>
-          <p>다만 응원봉은 DMX 선을 직접 꽂지 않는다. 중앙 제어기가 DMX 값을 응원봉용 무선 신호로 바꿔서 보내는 구조가 많다. 그래서 이 페이지의 DMX 채널은 "제어기가 지금 어떤 값을 들고 있는지"를 보여 주는 쪽이다.</p>
+          <p>다만 응원봉은 DMX 선을 직접 꽂지 않는다. 중앙 제어기가 DMX 값을 응원봉용 무선 신호로 바꿔서 보내는 구조가 많다. 그래서 이 화면의 DMX 채널은 "제어기가 지금 어떤 값을 들고 있는지"를 보여 주는 쪽이다.</p>
 
           <h3>3. 응원봉은 무선으로 어떻게 한꺼번에 바뀌나</h3>
           <p>중앙 제어기(송신기)가 공연장에 RF(보통 2.4GHz 대역)나 BLE 신호를 쏜다. 응원봉마다 고유 번호와 구역 번호가 저장되어 있어서, 자기 구역에 해당하는 명령만 받아 실행한다. 그래서 명령 하나로 수천~수만 개가 동시에 바뀐다.</p>
@@ -207,30 +208,23 @@
 
           <h3>4. 객석 좌표 매핑과 파도 연출</h3>
           <p>제어기 안에는 객석을 (구역, 열, 번호)로 나눈 표가 있다. 여기에 무대 기준 좌표를 함께 저장해 두면 "왼쪽부터 오른쪽으로 0.2초씩 늦게 켜라" 같은 명령을 구역마다 다르게 보낼 수 있다.</p>
-          <p>이 시뮬레이터의 <b>객석 파도</b> 모드는 좌석마다 x좌표 차이만큼 시간을 늦춰서 계산한 것이다. 좌→우는 x좌표 순서대로, 중앙→외곽은 무대 중앙에서의 거리 순서대로 시간차를 둔다. 77개 좌석이 각자 같은 패턴 함수를 쓰지만 시작 시각(위상)이 조금씩 다르기 때문에 물결처럼 보인다.</p>
+          <p>이 콘솔의 기본 화면인 <b>객석 파도</b>는 좌석마다 x좌표 차이만큼 시간을 늦춰서 계산한 것이다. 좌→우는 x좌표 순서대로, 중앙→외곽은 무대 중앙에서의 거리 순서대로 시간차를 둔다. 좌석 수백 개가 각자 같은 패턴 함수를 쓰지만 시작 시각(위상)이 조금씩 다르기 때문에 물결처럼 보인다.</p>
 
           <h3>5. 점등 패턴은 시간 함수로 만든다</h3>
           <p>패턴은 결국 "지금 시각 t에서 밝기를 얼마로 할지"를 정하는 함수다. BPM은 1분에 몇 박인지를 나타내므로, 박자 간격은 <code>60 / BPM</code>초이다. BPM 120이면 1박이 0.5초이고, 스트로브는 1박에 4번, 호흡은 2박에 한 번 밝아졌다 어두워진다. 심박은 1박 안에 큰 박동과 작은 박동을 두 번 넣어서 "쿵, 쿵"처럼 보이게 했다.</p>
 
           <h3>6. 제어 패킷의 생김새</h3>
-          <p>무선으로 보내는 명령은 정해진 순서의 바이트 묶음이다. 이 페이지에서는 <code>AA 55</code>(시작 표시), 길이, 전원, 모드 번호, R, G, B, Dimmer, BPM, 순번, 체크섬 순서로 예시를 만들었다. 체크섬은 앞의 값들을 XOR해서 넣어 두고, 받는 쪽에서 다시 계산해 값이 깨졌는지 확인한다. 실제 제품은 회사마다 프로토콜이 따로 있으므로 이건 구조를 보여 주기 위한 예시다.</p>
+          <p>무선으로 보내는 명령은 정해진 순서의 바이트 묶음이다. 이 화면에서는 <code>AA 55</code>(시작 표시), 길이, 전원, 모드 번호, R, G, B, Dimmer, BPM, 매트릭스 번호, 순번, 체크섬 순서로 예시를 만들었다. 체크섬은 앞의 값들을 XOR해서 넣어 두고, 받는 쪽에서 다시 계산해 값이 깨졌는지 확인한다. 실제 제품은 회사마다 프로토콜이 따로 있으므로 이건 구조를 보여 주기 위한 예시다.</p>
 
-          <h3>7. 일본어로 정리한 용어</h3>
-          <table class="learn-table">
-            <thead><tr><th>일본어</th><th>읽기</th><th>뜻</th></tr></thead>
-            <tbody>
-              <tr><td lang="ja">ペンライト</td><td lang="ja">ぺんらいと</td><td>응원봉</td></tr>
-              <tr><td lang="ja">点灯</td><td lang="ja">てんとう</td><td>점등 (불 켜기)</td></tr>
-              <tr><td lang="ja">消灯</td><td lang="ja">しょうとう</td><td>소등 (불 끄기)</td></tr>
-              <tr><td lang="ja">色</td><td lang="ja">いろ</td><td>색</td></tr>
-              <tr><td lang="ja">明るさ</td><td lang="ja">あかるさ</td><td>밝기</td></tr>
-              <tr><td lang="ja">点滅</td><td lang="ja">てんめつ</td><td>점멸 (깜빡임)</td></tr>
-              <tr><td lang="ja">呼吸</td><td lang="ja">こきゅう</td><td>호흡</td></tr>
-              <tr><td lang="ja">心拍</td><td lang="ja">しんぱく</td><td>심박</td></tr>
-              <tr><td lang="ja">会場</td><td lang="ja">かいじょう</td><td>공연장</td></tr>
-              <tr><td lang="ja">観客席</td><td lang="ja">かんきゃくせき</td><td>객석</td></tr>
-            </tbody>
-          </table>
+          <h3>7. 객석 픽셀 매트릭스</h3>
+          <p>좌석마다 (u, v) 격자 좌표를 하나씩 붙여 두면 객석 전체를 하나의 LED 디스플레이처럼 쓸 수 있다. 하트나 별은 <code>(x²+y²−1)³ − x²y³ &lt; 0</code> 같은 도형 판정식으로, 리플은 중심까지의 거리로, 레인보우는 각도로 색을 정한다.</p>
+          <p>글자 모드는 작은 캔버스에 글자를 그린 다음 점이 찍힌 칸의 좌석만 켠다. 캔버스를 조금씩 옆으로 밀면 글자가 객석 사이를 흘러간다.</p>
+
+          <h3>8. 무대 조명 빔과 자동 쇼 큐</h3>
+          <p>무대 위 조명 빔은 꼭짓점이 조명 기구에 붙은 원뿔로 그린다. 기구마다 회전 각도를 시간에 따라 바꾸면 빔이 무대를 쓸고 지나간다. 자동 쇼는 INTRO → VERSE → CHORUS → ENCORE 순서의 큐를 박 수(마디)만큼 세다가 다음 큐로 넘긴다. 큐가 넘어가면 색, 패턴, BPM, 밝기, 빔이 함께 바뀐다.</p>
+
+          <h3>9. 탭 BPM</h3>
+          <p>두드린 순간의 시각을 기록해 이웃한 두드림 사이 간격의 평균을 구하고, <code>60 / 평균 간격</code>을 반올림하면 BPM이 나온다. 너무 오래 쉬었다가 다시 두드리면 그 앞의 기록은 버린다.</p>
 
           <p class="ref">참고 · DMX-512: ANSI E1.11 (USITT DMX512-A), 512채널 × 8비트. Art-Net: UDP 6454 포트로 DMX 값을 이더넷에 전송. 응원봉 무선 제어는 제조사별 RF/BLE 프로토콜을 사용.</p>
         </article>
@@ -238,11 +232,10 @@
     </main>
 
     <footer class="site-foot">
-      <span>제작 @muhanu · GitHub Pages</span>
-      <span>Three.js r169 (ESM, CDN) · 정보 × 일본어 프로젝트</span>
+      <span>r-906 LIVE · 응원봉 제어 콘솔</span>
     </footer>
   </div>
   <noscript><p style="text-align:center;padding:12px;">이 페이지는 JavaScript가 필요합니다.</p></noscript>
-  <script type="module" src="app.js?v=5"></script>
+  <script type="module" src="app.js?v=6"></script>
 </body>
 </html>

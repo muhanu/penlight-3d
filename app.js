@@ -1,6 +1,6 @@
 /* =========================================================
-   3D 응원봉 제어 시뮬레이터 — app.js
-   UI 상태 · 색 계산 · 일본어 문장 · 제어 패킷 · Three.js 장면
+   r-906 LIVE 응원봉 제어 콘솔 — app.js
+   UI 상태 · 색 계산 · 제어 패킷 · Three.js 장면(아레나 · 단일 응원봉)
    ========================================================= */
 
 const $ = (id) => document.getElementById(id);
@@ -8,45 +8,78 @@ const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
 /* ---------- 상수 ---------- */
 const PRESETS = [
-  { name: '화이트', hex: '#FFFFFF' },
-  { name: '블루', hex: '#2F7DF6' },
-  { name: '레드', hex: '#FF3B30' },
-  { name: '옐로', hex: '#FFD23F' },
-  { name: '그린', hex: '#28C76F' },
-  { name: '핑크', hex: '#FF5FA2' },
-  { name: '퍼플', hex: '#8B5CF6' },
-  { name: '오렌지', hex: '#FF8A1F' }
+  { name: '화이트', hex: '#F2F8FF' },
+  { name: '아이스', hex: '#9BE8FF' },
+  { name: '시안', hex: '#22C8FF' },
+  { name: '블루', hex: '#3D7BFF' },
+  { name: '바이올렛', hex: '#8A6CFF' },
+  { name: '핑크', hex: '#FF4FA3' },
+  { name: '골드', hex: '#FFD25E' },
+  { name: '레드', hex: '#FF3B4E' }
 ];
 
 const PATTERNS = [
-  { id: 'static', ko: '상시 점등', en: 'STATIC', jp: '常時点灯', kana: 'じょうじてんとう' },
-  { id: 'breath', ko: '호흡', en: 'BREATH', jp: '呼吸', kana: 'こきゅう' },
-  { id: 'strobe', ko: '스트로브', en: 'STROBE', jp: 'ストロボ', kana: '' },
-  { id: 'wave', ko: '컬러 웨이브', en: 'WAVE', jp: 'カラーウェーブ', kana: '' },
-  { id: 'rainbow', ko: '레인보우', en: 'RAINBOW', jp: 'レインボー', kana: '' },
-  { id: 'heartbeat', ko: '심박', en: 'HEARTBEAT', jp: '心拍', kana: 'しんぱく' }
+  { id: 'static', ko: '상시 점등', en: 'STATIC' },
+  { id: 'breath', ko: '호흡', en: 'BREATH' },
+  { id: 'strobe', ko: '스트로브', en: 'STROBE' },
+  { id: 'wave', ko: '컬러 웨이브', en: 'WAVE' },
+  { id: 'rainbow', ko: '레인보우', en: 'RAINBOW' },
+  { id: 'heartbeat', ko: '심박', en: 'HEARTBEAT' }
 ];
 const MODE_CODES = { static: 0, breath: 1, strobe: 2, wave: 3, rainbow: 4, heartbeat: 5 };
 
-const CUES = [
-  { id: 'intro', label: 'INTRO', hex: '#FFFFFF', pattern: 'breath', bpm: 72, dimmer: 65 },
-  { id: 'verse', label: 'VERSE', hex: '#2F7DF6', pattern: 'wave', bpm: 96, dimmer: 80 },
-  { id: 'chorus', label: 'CHORUS', hex: '#FF5FA2', pattern: 'strobe', bpm: 128, dimmer: 100 },
-  { id: 'encore', label: 'ENCORE', hex: '#FFD23F', pattern: 'rainbow', bpm: 140, dimmer: 95 }
+const HEADS = [
+  { id: 'diamond', ko: '다이아', en: 'DIAMOND' },
+  { id: 'star', ko: '별', en: 'STAR' },
+  { id: 'ring', ko: '오브 링', en: 'ORB RING' },
+  { id: 'heart', ko: '하트', en: 'HEART' }
 ];
+
+const MATRIX_MODES = [
+  { id: 'off', ko: '파도', en: 'PATTERN', code: 0 },
+  { id: 'heart', ko: '하트', en: 'HEART', code: 1 },
+  { id: 'star', ko: '별', en: 'STAR', code: 2 },
+  { id: 'waves', ko: '물결', en: 'WAVES', code: 3 },
+  { id: 'ripple', ko: '리플', en: 'RIPPLE', code: 4 },
+  { id: 'rainbow', ko: '레인보우', en: 'RAINBOW', code: 5 },
+  { id: 'check', ko: '체크', en: 'CHECK', code: 6 },
+  { id: 'text', ko: '글자', en: 'TEXT', code: 7 }
+];
+const MATRIX_CODES = {};
+MATRIX_MODES.forEach((m) => { MATRIX_CODES[m.id] = m.code; });
+
+const CUES = [
+  { id: 'intro', label: 'INTRO', hex: '#DCEBFF', pattern: 'breath', bpm: 84, dimmer: 70, waveDir: 'co', beats: 16 },
+  { id: 'verse', label: 'VERSE', hex: '#22C8FF', pattern: 'wave', bpm: 108, dimmer: 86, waveDir: 'lr', beats: 16 },
+  { id: 'chorus', label: 'CHORUS', hex: '#FF4FA3', pattern: 'strobe', bpm: 132, dimmer: 100, waveDir: 'co', beats: 32 },
+  { id: 'encore', label: 'ENCORE', hex: '#FFD25E', pattern: 'rainbow', bpm: 144, dimmer: 96, waveDir: 'lr', beats: 16 }
+];
+
+const CAM_PRESETS = {
+  front:    { view: 'arena',  pos: [0, 46, 52],    target: [0, 0, -5],    label: 'CAM 01 · FRONT',    maxPolar: Math.PI * 0.495 },
+  audience: { view: 'arena',  pos: [0, 3.6, 12.5], target: [0, 7.2, -18],  label: 'CAM 02 · AUDIENCE', maxPolar: Math.PI * 0.495 },
+  top:      { view: 'arena',  pos: [0, 66, 16],    target: [0, 1, 3],     label: 'CAM 03 · TOP',      maxPolar: Math.PI * 0.495 },
+  single:   { view: 'single', pos: [4.3, 2.0, 9.8], target: [0, 0.35, 0], label: 'CAM 04 · SINGLE',  maxPolar: Math.PI * 0.62 }
+};
 
 const state = {
   power: true,
-  hex: '#2F7DF6', r: 47, g: 125, b: 246,
-  pattern: 'breath',
-  bpm: 120,
-  dimmer: 85,
+  hex: '#22C8FF', r: 34, g: 200, b: 255,
+  pattern: 'wave',
+  bpm: 116,
+  dimmer: 88,
   waveDir: 'lr',
   motion: false,
-  view: 'single',
+  view: 'arena',
+  cam: 'front',
+  matrix: 'off',
+  matrixText: 'r-906',
+  artist: 'r-906',
+  head: 'diamond',
   seq: 1,
-  artist: '', song: '', venue: '',
-  furigana: true, showKo: true
+  auto: false,
+  autoCue: 0,
+  autoBeats: 0
 };
 
 /* ---------- 색 도우미 ---------- */
@@ -79,22 +112,6 @@ function rgbToHsv(r, g, b) {
   return { h: Math.round(h), s: Math.round(s * 100), v: Math.round(max * 100) };
 }
 
-function jpColorName(r, g, b) {
-  const { h, s, v } = rgbToHsv(r, g, b);
-  if (v >= 92 && s <= 8) return { base: '白', kana: 'しろ', ko: '흰색' };
-  if (s <= 10) return { base: 'グレー', kana: '', ko: '회색' };
-  if (h < 15 || h >= 345) return { base: '赤', kana: 'あか', ko: '빨강' };
-  if (h < 42) return { base: 'オレンジ', kana: '', ko: '오렌지' };
-  if (h < 70) return { base: '黄色', kana: 'きいろ', ko: '노랑' };
-  if (h < 165) return { base: '緑', kana: 'みどり', ko: '초록' };
-  if (h < 200) return { base: '水色', kana: 'みずいろ', ko: '하늘색' };
-  if (h < 260) return { base: '青', kana: 'あお', ko: '파랑' };
-  if (h < 305) return { base: '紫', kana: 'むらさき', ko: '보라' };
-  return { base: 'ピンク', kana: '', ko: '핑크' };
-}
-
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
 /* ---------- 상태 변경 ---------- */
 function bumpSeq() {
   state.seq = state.seq >= 254 ? 1 : state.seq + 1;
@@ -107,6 +124,42 @@ function applyColor(hex, bump = true) {
   state.hex = rgbToHex(rgb.r, rgb.g, rgb.b);
   if (bump) bumpSeq();
   refreshUI();
+}
+
+function isCueMatched(c) {
+  return state.power && state.hex.toUpperCase() === c.hex && state.pattern === c.pattern &&
+    state.bpm === c.bpm && state.dimmer === c.dimmer && state.waveDir === c.waveDir;
+}
+
+function matchedCue() {
+  return CUES.find(isCueMatched) || null;
+}
+
+function applyCue(i) {
+  const c = CUES[i];
+  if (!c) return;
+  state.autoCue = i;
+  state.autoBeats = 0;
+  state.power = true;
+  state.pattern = c.pattern;
+  state.bpm = c.bpm;
+  state.dimmer = c.dimmer;
+  state.waveDir = c.waveDir;
+  const rgb = hexToRgb(c.hex);
+  state.r = rgb.r; state.g = rgb.g; state.b = rgb.b;
+  state.hex = rgbToHex(rgb.r, rgb.g, rgb.b);
+  bumpSeq();
+  refreshUI();
+}
+
+function toggleAuto() {
+  if (state.auto) {
+    state.auto = false;
+    refreshUI();
+  } else {
+    state.auto = true;
+    applyCue(0);
+  }
 }
 
 /* ---------- UI 구성 ---------- */
@@ -141,30 +194,80 @@ function buildPatterns() {
   });
 }
 
+function buildHeads() {
+  const wrap = $('shapeGrid');
+  HEADS.forEach((h) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn shape-btn';
+    b.dataset.head = h.id;
+    b.innerHTML = `<b>${h.ko}</b><small>${h.en}</small>`;
+    b.addEventListener('click', () => {
+      state.head = h.id;
+      bumpSeq();
+      applyHeadVisibility();
+      refreshUI();
+    });
+    wrap.appendChild(b);
+  });
+}
+
+function buildMatrix() {
+  const wrap = $('matrixGrid');
+  MATRIX_MODES.forEach((m) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn matrix-btn';
+    b.dataset.matrix = m.id;
+    b.innerHTML = `<b>${m.ko}</b><small>${m.en}</small>`;
+    b.addEventListener('click', () => {
+      state.matrix = m.id;
+      bumpSeq();
+      refreshUI();
+    });
+    wrap.appendChild(b);
+  });
+}
+
 function buildCues() {
   const wrap = $('cueGrid');
-  CUES.forEach((c) => {
+  CUES.forEach((c, i) => {
     const pat = PATTERNS.find((p) => p.id === c.pattern);
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'cue';
     b.dataset.cue = c.id;
     b.title = c.label + ' 큐 적용';
-    b.innerHTML = `<b><i style="background:${c.hex}"></i>${c.label}</b><span>${pat.ko} · ${c.bpm} BPM<br>밝기 ${c.dimmer}%</span>`;
+    b.innerHTML = `<b><i style="background:${c.hex}"></i>${c.label}</b><span>${pat.ko} · ${c.bpm} BPM<br>밝기 ${c.dimmer}% · ${c.beats}박</span>`;
     b.addEventListener('click', () => {
-      state.power = true;
-      state.pattern = c.pattern;
-      state.bpm = c.bpm;
-      state.dimmer = c.dimmer;
-      state.r = parseInt(c.hex.slice(1, 3), 16);
-      state.g = parseInt(c.hex.slice(3, 5), 16);
-      state.b = parseInt(c.hex.slice(5, 7), 16);
-      state.hex = c.hex;
-      bumpSeq();
-      refreshUI();
+      applyCue(i);
     });
     wrap.appendChild(b);
   });
+}
+
+/* ---------- 탭 BPM ---------- */
+let tapTimes = [];
+let tapFlashTimer = null;
+function tapBpm() {
+  const now = performance.now() / 1000;
+  if (tapTimes.length && now - tapTimes[tapTimes.length - 1] > 2) tapTimes = [];
+  tapTimes.push(now);
+  if (tapTimes.length > 6) tapTimes.shift();
+  if (tapTimes.length >= 2) {
+    const span = tapTimes[tapTimes.length - 1] - tapTimes[0];
+    const avg = span / (tapTimes.length - 1);
+    const bpm = clamp(Math.round(60 / avg), 60, 180);
+    state.bpm = bpm;
+    $('tapInfo').textContent = `측정한 BPM ${bpm} · ${tapTimes.length}번 탭`;
+    refreshUI();
+  } else {
+    $('tapInfo').textContent = '계속 두드리면 BPM을 잽니다.';
+  }
+  const btn = $('tapBtn');
+  btn.classList.add('hit');
+  clearTimeout(tapFlashTimer);
+  tapFlashTimer = setTimeout(() => btn.classList.remove('hit'), 140);
 }
 
 /* ---------- 이벤트 ---------- */
@@ -177,36 +280,36 @@ function bindEvents() {
   });
   $('hexInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
 
-  $('bpmRange').addEventListener('input', (e) => { state.bpm = +e.target.value; refreshUI(); });
+  $('bpmRange').addEventListener('input', (e) => {
+    state.bpm = +e.target.value;
+    tapTimes = [];
+    refreshUI();
+  });
   $('bpmRange').addEventListener('change', () => bumpSeq());
   $('dimRange').addEventListener('input', (e) => { state.dimmer = +e.target.value; refreshUI(); });
   $('dimRange').addEventListener('change', () => bumpSeq());
 
   $('waveDir').addEventListener('change', (e) => { state.waveDir = e.target.value; bumpSeq(); refreshUI(); });
   $('powerBtn').addEventListener('click', () => { state.power = !state.power; bumpSeq(); refreshUI(); });
-  $('motionChk').addEventListener('change', (e) => { state.motion = e.target.checked; updateJapanese(); });
+  $('motionChk').addEventListener('change', (e) => { state.motion = e.target.checked; refreshUI(); });
 
-  $('modeSingle').addEventListener('click', () => setView('single'));
-  $('modeAudience').addEventListener('click', () => setView('audience'));
-  $('camReset').addEventListener('click', () => resetCamera());
+  $('tapBtn').addEventListener('click', tapBpm);
+  $('autoBtn').addEventListener('click', toggleAuto);
 
-  [['artistInput', 'artist'], ['songInput', 'song'], ['venueInput', 'venue']].forEach(([id, key]) => {
-    $(id).addEventListener('input', (e) => {
-      state[key] = e.target.value;
-      updateJapanese();
-    });
+  $('artistInput').addEventListener('input', (e) => {
+    state.artist = e.target.value;
+    drawStageScreen(performance.now() / 1000, true);
   });
 
-  $('furiganaChk').addEventListener('change', (e) => {
-    state.furigana = e.target.checked;
-    document.body.classList.toggle('hide-furigana', !state.furigana);
-  });
-  $('koChk').addEventListener('change', (e) => {
-    state.showKo = e.target.checked;
-    updateJapanese();
+  $('matrixText').addEventListener('input', (e) => {
+    state.matrixText = e.target.value;
+    if (state.matrix !== 'text') state.matrix = 'text';
+    bumpSeq();
+    refreshUI();
   });
 
-  $('copyJp').addEventListener('click', (e) => copyText(buildJp('plain').join('\n'), e.currentTarget));
+  $$('.cam-btn').forEach((b) => b.addEventListener('click', () => setCam(b.dataset.cam)));
+
   $('copyJson').addEventListener('click', (e) => copyText($('jsonOut').textContent, e.currentTarget));
   $('copyHex').addEventListener('click', (e) => copyText($('hexBytes').textContent.trim(), e.currentTarget));
   $('vpRetry').addEventListener('click', () => retryLoadThree());
@@ -239,21 +342,22 @@ async function copyText(text, btn) {
 }
 
 function setTab(tab) {
-  const sim = tab === 'sim';
-  $('tabSim').hidden = !sim;
+  const sim = tab === 'console';
+  $('tabConsole').hidden = !sim;
   $('tabLearn').hidden = sim;
   $$('.tab').forEach((b) => {
     const on = b.dataset.tab === tab;
     b.classList.toggle('active', on);
     b.setAttribute('aria-selected', on ? 'true' : 'false');
   });
+  if (threeReady) resize3D();
 }
 
 /* ---------- 패킷 ---------- */
 function packetObject() {
   const dmxDim = state.power ? Math.round(state.dimmer / 100 * 255) : 0;
-  return {
-    protocol: 'penlight-ctrl/1',
+  const o = {
+    protocol: 'penlight-ctrl/2',
     seq: state.seq,
     power: state.power,
     color: { r: state.r, g: state.g, b: state.b, hex: state.hex },
@@ -262,18 +366,24 @@ function packetObject() {
     modeCode: MODE_CODES[state.pattern],
     bpm: state.bpm,
     waveDirection: state.waveDir,
+    matrix: state.matrix,
+    matrixCode: MATRIX_CODES[state.matrix],
+    head: state.head,
     zone: 'ALL'
   };
+  if (state.matrix === 'text') o.matrixText = state.matrixText;
+  return o;
 }
 
 function packetBytes(o) {
   const bytes = [
-    0xAA, 0x55, 0x0C,
+    0xAA, 0x55, 0x0B,
     o.power ? 1 : 0,
     o.modeCode,
     o.color.r, o.color.g, o.color.b,
     o.dimmer,
     o.bpm,
+    o.matrixCode,
     o.seq & 0xFF
   ];
   let xor = 0;
@@ -283,6 +393,33 @@ function packetBytes(o) {
 }
 
 /* ---------- UI 갱신 ---------- */
+function refreshAutoBtn() {
+  const b = $('autoBtn');
+  b.textContent = state.auto ? '자동 쇼 정지' : '자동 쇼 시작';
+  b.classList.toggle('playing', state.auto);
+}
+
+function updateShowStatus() {
+  const cue = CUES[state.autoCue];
+  if (state.auto) {
+    const cur = Math.min(cue.beats, Math.floor(state.autoBeats) + 1);
+    $('showState').textContent = `${cue.label} · ${cur}/${cue.beats}박`;
+    $('headCue').textContent = cue.label;
+    $('cueProgress').style.width = (clamp(state.autoBeats / cue.beats, 0, 1) * 100).toFixed(1) + '%';
+    $('cueInfo').textContent = `${cue.label} 진행 중 — ${cue.beats}박 뒤에 다음 큐로 넘어갑니다.`;
+  } else {
+    const mc = matchedCue();
+    $('showState').textContent = 'MANUAL';
+    $('headCue').textContent = mc ? mc.label : 'MANUAL';
+    $('cueProgress').style.width = '0%';
+    $('cueInfo').textContent = '큐를 누르면 색·패턴·BPM이 한 번에 바뀝니다.';
+  }
+  $$('.cue').forEach((b, i) => {
+    const on = state.auto ? i === state.autoCue : isCueMatched(CUES[i]);
+    b.classList.toggle('active', on);
+  });
+}
+
 function refreshUI() {
   // 색상
   $('colorPicker').value = state.hex.toLowerCase();
@@ -299,21 +436,27 @@ function refreshUI() {
   if (document.activeElement !== $('dimRange')) $('dimRange').value = state.dimmer;
   $('bpmOut').textContent = state.bpm + ' BPM';
   $('dimOut').textContent = state.dimmer + '%';
+  $('headBpm').textContent = state.bpm;
 
   // 전원
   const pb = $('powerBtn');
   pb.textContent = state.power ? '전원 ON' : '전원 OFF';
   pb.classList.toggle('on', state.power);
   pb.classList.toggle('off', !state.power);
-  $('headPower').textContent = state.power ? 'POWER ON' : 'POWER OFF';
+  $('headPower').textContent = state.power ? 'ON' : 'OFF';
   $('headPower').classList.toggle('off', !state.power);
 
-  // 큐 활성 표시
-  $$('.cue').forEach((b) => {
-    const c = CUES.find((x) => x.id === b.dataset.cue);
-    const on = state.power && state.hex.toUpperCase() === c.hex && state.pattern === c.pattern && state.bpm === c.bpm && state.dimmer === c.dimmer;
-    b.classList.toggle('active', on);
-  });
+  // 무대 타이틀
+  if (document.activeElement !== $('artistInput')) $('artistInput').value = state.artist;
+
+  // 헤드 모양 · 매트릭스
+  $$('.shape-btn').forEach((b) => b.classList.toggle('active', b.dataset.head === state.head));
+  $$('.matrix-btn').forEach((b) => b.classList.toggle('active', b.dataset.matrix === state.matrix));
+  if (document.activeElement !== $('matrixText')) $('matrixText').value = state.matrixText;
+
+  // 자동 쇼 · 큐
+  refreshAutoBtn();
+  updateShowStatus();
 
   // DMX · HSV · HEX
   const hsv = rgbToHsv(state.r, state.g, state.b);
@@ -330,121 +473,35 @@ function refreshUI() {
   $('jsonOut').textContent = JSON.stringify(obj, null, 2);
   $('hexBytes').textContent = packetBytes(obj).map(hex2).join(' ');
 
-  updateJapanese();
-}
-
-/* ---------- 일본어 문장 ---------- */
-function buildJp(mode) {
-  const rich = mode === 'rich';
-  const R = (base, kana) => (rich && kana) ? `<ruby>${base}<rt>${kana}</rt></ruby>` : base;
-  const E = (s) => (rich ? esc(s) : s);
-
-  const artist = state.artist.trim() || 'アーティスト（未定）';
-  const song = state.song.trim() || '曲名（未定）';
-  const venue = state.venue.trim() || '未定';
-  const pat = PATTERNS.find((p) => p.id === state.pattern);
-  const col = jpColorName(state.r, state.g, state.b);
-
-  const colHtml = R(col.base, col.kana);
-  const patHtml = (pat.kana ? R(pat.jp, pat.kana) : pat.jp) + 'モード';
-
-  const P = [];
-  P.push(`「${E(artist)}」の「${E(song)}」のコンサート（${R('会場', 'かいじょう')}：${E(venue)}）で使うペンライトの${R('設定', 'せってい')}です。`);
-  P.push(`${R('色', 'いろ')}は${colHtml}（HEX ${state.hex} / RGB ${state.r}, ${state.g}, ${state.b}）、${R('明', 'あか')}るさは${state.dimmer}％、${R('点灯', 'てんとう')}パターンは「${patHtml}」、テンポは${state.bpm}BPMです。`);
-
-  if (state.power) {
-    P.push(`${R('現在', 'げんざい')}は${R('電源', 'でんげん')}ONで、${R('会場', 'かいじょう')}の${R('観客席', 'かんきゃくせき')}${R('全体', 'ぜんたい')}が${R('同', 'おな')}じ${R('色', 'いろ')}とタイミングで${R('光', 'ひか')}ります。`);
-  } else {
-    P.push(`${R('現在', 'げんざい')}は${R('電源', 'でんげん')}OFFで、ペンライトは${R('消灯', 'しょうとう')}しています。`);
-  }
-
-  switch (state.pattern) {
-    case 'static':
-      P.push(`${R('少', 'すこ')}しも${R('変', 'か')}わらず、${R('同', 'おな')}じ${R('明', 'あか')}るさで${R('点灯', 'てんとう')}し${R('続', 'つづ')}けます。`);
-      break;
-    case 'breath':
-      P.push(`ゆっくりと${R('明', 'あか')}るくなったり${R('暗', 'くら')}くなったりします。`);
-      break;
-    case 'strobe':
-      P.push(`${R('速', 'はや')}い${R('点滅', 'てんめつ')}で、リズムに${R('合', 'あ')}わせて${R('光', 'ひか')}ります。`);
-      break;
-    case 'wave':
-      if (state.waveDir === 'lr') {
-        P.push(`${R('客席', 'きゃくせき')}は${R('左', 'ひだり')}から${R('右', 'みぎ')}へ、${R('波', 'なみ')}のように${R('順番', 'じゅんばん')}に${R('光', 'ひか')}ります。`);
-      } else if (state.waveDir === 'rl') {
-        P.push(`${R('客席', 'きゃくせき')}は${R('右', 'みぎ')}から${R('左', 'ひだり')}へ、${R('波', 'なみ')}のように${R('順番', 'じゅんばん')}に${R('光', 'ひか')}ります。`);
-      } else {
-        P.push(`${R('客席', 'きゃくせき')}は${R('中央', 'ちゅうおう')}から${R('外側', 'そとがわ')}へ、${R('波', 'なみ')}のように${R('順番', 'じゅんばん')}に${R('光', 'ひか')}ります。`);
-      }
-      break;
-    case 'rainbow':
-      P.push(`${R('色', 'いろ')}が${R('時間', 'じかん')}とともに${R('虹', 'にじ')}のように${R('変', 'か')}わります。`);
-      break;
-    case 'heartbeat':
-      P.push(`${R('心臓', 'しんぞう')}の${R('鼓動', 'こどう')}のように「ドクン、ドクン」と${R('二回', 'にかい')}ずつ${R('光', 'ひか')}ります。`);
-      break;
-  }
-
-  P.push(state.motion
-    ? `ペンライトはリズムに${R('合', 'あ')}わせて${R('左右', 'さゆう')}に${R('揺', 'ゆ')}れています。`
-    : `ペンライトは${R('動', 'うご')}かさずに${R('光', 'ひか')}っています。`);
-
-  return P;
-}
-
-function buildKo() {
-  const artist = state.artist.trim() || '아티스트(미정)';
-  const song = state.song.trim() || '곡 제목(미정)';
-  const venue = state.venue.trim() || '미정';
-  const pat = PATTERNS.find((p) => p.id === state.pattern);
-  const col = jpColorName(state.r, state.g, state.b);
-
-  const P = [];
-  P.push(`「${artist}」의 「${song}」 콘서트(공연장: ${venue})에서 사용하는 응원봉 설정입니다.`);
-  P.push(`색은 ${col.ko}(HEX ${state.hex} / RGB ${state.r}, ${state.g}, ${state.b}), 밝기는 ${state.dimmer}%, 점등 패턴은 "${pat.ko} 모드", 템포는 ${state.bpm}BPM입니다.`);
-  P.push(state.power
-    ? '현재 전원 ON이며, 공연장 객석 전체가 같은 색과 타이밍으로 빛납니다.'
-    : '현재 전원 OFF이며, 응원봉은 소등 상태입니다.');
-  switch (state.pattern) {
-    case 'static': P.push('같은 밝기로 계속 점등합니다.'); break;
-    case 'breath': P.push('천천히 밝아졌다 어두워지기를 반복합니다.'); break;
-    case 'strobe': P.push('빠른 점멸로 리듬에 맞춰 빛납니다.'); break;
-    case 'wave':
-      P.push(state.waveDir === 'lr' ? '객석이 왼쪽에서 오른쪽으로 물결처럼 차례로 빛납니다.'
-        : state.waveDir === 'rl' ? '객석이 오른쪽에서 왼쪽으로 물결처럼 차례로 빛납니다.'
-          : '객석이 중앙에서 바깥쪽으로 물결처럼 차례로 빛납니다.');
-      break;
-    case 'rainbow': P.push('색이 시간에 따라 무지개처럼 변합니다.'); break;
-    case 'heartbeat': P.push('심장 박동처럼 "쿵, 쿵" 두 번씩 빛납니다.'); break;
-  }
-  P.push(state.motion ? '응원봉은 리듬에 맞춰 좌우로 흔들립니다.' : '응원봉은 움직이지 않고 빛납니다.');
-  return P;
-}
-
-function updateJapanese() {
-  $('jpOut').innerHTML = '<p>' + buildJp('rich').join('</p><p>') + '</p>';
-  const koEl = $('koOut');
-  koEl.innerHTML = buildKo().map((p) => `<p>${esc(p)}</p>`).join('');
-  koEl.hidden = !state.showKo;
+  // 백스크린
+  if (screenCtx) drawStageScreen(performance.now() / 1000, true);
 }
 
 /* =========================================================
-   Three.js 3D 장면
+   Three.js 장면
    ========================================================= */
 let T = null;
 let OrbitControls = null;
 let threeReady = false;
-let renderer = null, scene = null, camera = null, controls = null, vpEl = null;
-let singleGroup = null, audienceGroup = null, penRig = null;
-let globeMat = null, coreMat = null, glowMat = null, glowSprite = null, innerLight = null, indicatorMat = null;
-let seats = [];
-let baseCol = null, tmpCol = null;
-let firstFrameDone = false;
+let loadingThree = false;
 
-const CAM = {
-  single: { pos: [4.3, 1.9, 10.3], target: [0, -0.2, 0] },
-  audience: { pos: [0, 8.8, 15.2], target: [0, -0.5, -1.2] }
-};
+let renderer = null, scene = null, camera = null, controls = null, vpEl = null;
+let arenaGroup = null, singleGroup = null, penRig = null, headSpin = null;
+const headGroups = {};
+let headMats = null, bezelMat = null, indicatorMat = null;
+let glowMat = null, glowSprite = null, innerLight = null;
+let headMesh = null, haloGeo = null, haloArr = null;
+let seatMeta = [];
+let beamGroups = [], beamMats = [], beamLensMats = [];
+let edgeMat = null;
+let screenCanvas = null, screenCtx = null, screenTex = null, screenLast = -1;
+let tmpColor = null, tmpColor2 = null, baseCol = null, whiteCol = null, heartCol = null, starCol = null;
+let firstFrameDone = false;
+let camTween = null;
+let lastNow = 0, lastUi = 0;
+
+const TEXT_GRID = { cols: 24, rows: 10, cell: 16 };
+let textCanvas = null, textCtx = null;
 
 function showVpError(message) {
   const err = $('vpError');
@@ -454,8 +511,7 @@ function showVpError(message) {
   $('vpLoading').hidden = true;
 }
 
-/* CDN이 하나 실패해도 다른 CDN으로 이어서 시도한다.
-   (jsdelivr +esm / esm.sh는 내부 import까지 다시 써 주므로 importmap 없이도 동작) */
+/* CDN이 하나 실패해도 다른 CDN으로 이어서 시도한다. */
 const CDN_SETS = [
   {
     name: 'importmap (jsdelivr)',
@@ -480,8 +536,6 @@ const CDN_SETS = [
   }
 ];
 
-let loadingThree = false;
-
 async function loadThree() {
   if (threeReady || loadingThree) return;
   loadingThree = true;
@@ -501,7 +555,7 @@ async function loadThree() {
 
   if (!T || !OrbitControls) {
     const detail = lastErr && (lastErr.message || lastErr.name) ? ` (${lastErr.message || lastErr.name})` : '';
-    showVpError('Three.js 모듈을 불러오지 못했습니다' + detail + '. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.');
+    showVpError('3D 모듈을 불러오지 못했습니다' + detail + '. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.');
     return;
   }
 
@@ -524,235 +578,483 @@ function retryLoadThree() {
 
 function makeGlowTexture() {
   const c = document.createElement('canvas');
-  c.width = c.height = 256;
+  c.width = c.height = 128;
   const ctx = c.getContext('2d');
-  const grd = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+  const grd = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
   grd.addColorStop(0, 'rgba(255,255,255,1)');
-  grd.addColorStop(0.16, 'rgba(255,255,255,0.86)');
-  grd.addColorStop(0.42, 'rgba(255,255,255,0.28)');
+  grd.addColorStop(0.18, 'rgba(255,255,255,0.85)');
+  grd.addColorStop(0.45, 'rgba(255,255,255,0.28)');
   grd.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = grd;
-  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillRect(0, 0, 128, 128);
   const tex = new T.CanvasTexture(c);
   tex.colorSpace = T.SRGBColorSpace;
   return tex;
 }
 
-function buildSingle(glowTex) {
+/* ---------- 아레나 장면 ---------- */
+function buildArena(glowTex) {
   const g = new T.Group();
+  seatMeta = [];
+  beamGroups = [];
+  beamMats = [];
+  beamLensMats = [];
 
-  const matBody = new T.MeshStandardMaterial({ color: 0xe7ecf1, roughness: 0.42, metalness: 0.3 });
-  const matDark = new T.MeshStandardMaterial({ color: 0x2a323c, roughness: 0.55, metalness: 0.4 });
-  const matMetal = new T.MeshStandardMaterial({ color: 0xb9c4cf, roughness: 0.24, metalness: 0.9 });
-  const matNavy = new T.MeshStandardMaterial({ color: 0x17688f, roughness: 0.45, metalness: 0.25 });
-
-  // 바닥 디스크
-  const disc = new T.Mesh(new T.CylinderGeometry(2.2, 2.3, 0.09, 72), new T.MeshStandardMaterial({ color: 0x161e27, roughness: 0.86, metalness: 0.15 }));
-  disc.position.y = -3.02;
-  g.add(disc);
-  const discRing = new T.Mesh(new T.TorusGeometry(1.98, 0.013, 8, 120), new T.MeshBasicMaterial({ color: 0x2c4053 }));
-  discRing.rotation.x = Math.PI / 2;
-  discRing.position.y = -2.965;
-  g.add(discRing);
-
-  const rig = new T.Group();
-  g.add(rig);
-
-  const radiusAt = (y) => 0.43 + ((-0.1 - y) / 2.5) * 0.07;
-
-  // 손잡이
-  const handle = new T.Mesh(new T.CylinderGeometry(0.43, 0.5, 2.5, 56), matBody);
-  handle.position.y = -1.35;
-  rig.add(handle);
-
-  // 그립 홈
-  [-2.2, -2.02, -1.84].forEach((yy) => {
-    const groove = new T.Mesh(new T.TorusGeometry(radiusAt(yy) + 0.006, 0.011, 6, 72), matDark);
-    groove.rotation.x = Math.PI / 2;
-    groove.position.y = yy;
-    rig.add(groove);
-  });
-
-  // 바닥 캡 · 스트랩 링
-  const cap = new T.Mesh(new T.CylinderGeometry(0.505, 0.49, 0.1, 56), matDark);
-  cap.position.y = -2.65;
-  rig.add(cap);
-  const strap = new T.Mesh(new T.TorusGeometry(0.2, 0.042, 12, 48), matMetal);
-  strap.position.set(0, -2.83, 0);
-  rig.add(strap);
-
-  // 네이비 포인트 밴드
-  const band = new T.Mesh(new T.CylinderGeometry(0.447, 0.452, 0.16, 56), matNavy);
-  band.position.y = -0.34;
-  rig.add(band);
-
-  // 전원 버튼
-  const btnRing = new T.Mesh(new T.TorusGeometry(0.155, 0.017, 8, 40), matMetal);
-  btnRing.position.set(0, -0.78, 0.447);
-  rig.add(btnRing);
-  const btn = new T.Mesh(new T.CylinderGeometry(0.13, 0.13, 0.075, 32), matDark);
-  btn.rotation.x = Math.PI / 2;
-  btn.position.set(0, -0.78, 0.455);
-  rig.add(btn);
-
-  // 상태 표시 LED
-  indicatorMat = new T.MeshBasicMaterial({ color: 0x2f7df6, toneMapped: false });
-  const led = new T.Mesh(new T.SphereGeometry(0.034, 12, 10), indicatorMat);
-  led.position.set(0, -1.06, 0.463);
-  rig.add(led);
-
-  // 넥 · 칼라
-  const neck = new T.Mesh(new T.CylinderGeometry(0.5, 0.43, 0.34, 56), matDark);
-  neck.position.y = 0.07;
-  rig.add(neck);
-  const collar = new T.Mesh(new T.TorusGeometry(0.545, 0.055, 12, 72), matMetal);
-  collar.rotation.x = Math.PI / 2;
-  collar.position.y = 0.265;
-  rig.add(collar);
-
-  // 반투명 아크릴 글로브
-  globeMat = new T.MeshPhysicalMaterial({
-    color: 0xffffff,
-    roughness: 0.06,
-    metalness: 0.0,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.04,
-    transparent: true,
-    opacity: 0.22,
-    depthWrite: false,
-    emissive: new T.Color(state.hex),
-    emissiveIntensity: 0.8
-  });
-  const globe = new T.Mesh(new T.CapsuleGeometry(0.78, 0.9, 16, 56), globeMat);
-  globe.position.y = 1.52;
-  globe.renderOrder = 2;
-  rig.add(globe);
-
-  // 내부 LED 코어
-  coreMat = new T.MeshBasicMaterial({ color: 0x2f7df6, toneMapped: false });
-  const core = new T.Mesh(new T.CapsuleGeometry(0.27, 0.84, 12, 32), coreMat);
-  core.position.y = 1.52;
-  rig.add(core);
-
-  // 발광 글로우 스프라이트
-  glowMat = new T.SpriteMaterial({
-    map: glowTex,
-    color: 0x2f7df6,
-    blending: T.AdditiveBlending,
-    transparent: true,
-    depthWrite: false,
-    opacity: 0.8
-  });
-  glowSprite = new T.Sprite(glowMat);
-  glowSprite.position.y = 1.52;
-  glowSprite.scale.set(4.5, 4.5, 1);
-  glowSprite.renderOrder = 3;
-  rig.add(glowSprite);
-
-  // 내부 포인트 라이트
-  innerLight = new T.PointLight(0x2f7df6, 12, 10, 2);
-  innerLight.position.y = 1.52;
-  rig.add(innerLight);
-
-  return { group: g, rig };
-}
-
-function buildAudience(glowTex) {
-  const g = new T.Group();
-
-  const floor = new T.Mesh(new T.PlaneGeometry(50, 50), new T.MeshStandardMaterial({ color: 0x0f141b, roughness: 0.95 }));
+  // 바닥
+  const floor = new T.Mesh(new T.PlaneGeometry(150, 150), new T.MeshStandardMaterial({ color: 0x080c12, roughness: 0.95, metalness: 0.05 }));
   floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -1.45;
   g.add(floor);
 
   // 무대
-  const stage = new T.Mesh(new T.BoxGeometry(17, 1.1, 4.4), new T.MeshStandardMaterial({ color: 0x1c2733, roughness: 0.8, metalness: 0.15 }));
-  stage.position.set(0, -0.95, -9.2);
+  const stageMat = new T.MeshStandardMaterial({ color: 0x141b25, roughness: 0.72, metalness: 0.25 });
+  const stage = new T.Mesh(new T.BoxGeometry(28, 1.4, 12), stageMat);
+  stage.position.set(0, 0.7, -16);
   g.add(stage);
 
-  // 무대 간판
-  const sc = document.createElement('canvas');
-  sc.width = 1024;
-  sc.height = 256;
-  const c2 = sc.getContext('2d');
-  c2.fillStyle = '#0c1117';
-  c2.fillRect(0, 0, 1024, 256);
-  c2.strokeStyle = '#1b6890';
-  c2.lineWidth = 8;
-  c2.strokeRect(12, 12, 1000, 232);
-  c2.fillStyle = '#dbeaf3';
-  c2.font = 'bold 104px Arial, Helvetica, sans-serif';
-  c2.textAlign = 'center';
-  c2.textBaseline = 'middle';
-  c2.fillText('LIVE STAGE', 512, 132);
-  const signTex = new T.CanvasTexture(sc);
-  signTex.colorSpace = T.SRGBColorSpace;
-  const sign = new T.Mesh(new T.PlaneGeometry(11, 2.75), new T.MeshBasicMaterial({ map: signTex, toneMapped: false }));
-  sign.position.set(0, 1.0, -6.94);
-  g.add(sign);
+  // 중앙 돌출 무대(런웨이)
+  const runway = new T.Mesh(new T.BoxGeometry(3.6, 1.4, 14), stageMat);
+  runway.position.set(0, 0.7, -3.2);
+  g.add(runway);
 
-  // 무대 앞 라인 라이트
-  const lip = new T.Mesh(new T.BoxGeometry(17.2, 0.09, 0.12), new T.MeshBasicMaterial({ color: 0x2a7fb0, toneMapped: false }));
-  lip.position.set(0, -0.42, -6.96);
-  g.add(lip);
+  // 원형 무대
+  const roundStage = new T.Mesh(new T.CylinderGeometry(3.3, 3.4, 1.4, 56), stageMat);
+  roundStage.position.set(0, 0.7, 5.1);
+  g.add(roundStage);
 
-  // 객석 77석 (11열 × 7행)
-  const cols = 11, rows = 7;
-  const handleGeo = new T.CylinderGeometry(0.032, 0.042, 0.55, 8);
-  const headGeo = new T.SphereGeometry(0.17, 16, 12);
-  const handleMat = new T.MeshStandardMaterial({ color: 0x9aa6b2, roughness: 0.6, metalness: 0.3 });
-  const headBaseMat = new T.MeshStandardMaterial({ color: 0x0a0d11, emissive: new T.Color(state.hex), emissiveIntensity: 1, roughness: 0.4 });
+  // 무대 엣지 조명
+  edgeMat = new T.MeshBasicMaterial({ color: 0x22c8ff, toneMapped: false });
+  const edge1 = new T.Mesh(new T.BoxGeometry(28.05, 0.08, 0.12), edgeMat);
+  edge1.position.set(0, 1.42, -10.03);
+  g.add(edge1);
+  [-1, 1].forEach((sx) => {
+    const e = new T.Mesh(new T.BoxGeometry(0.1, 0.08, 14), edgeMat);
+    e.position.set(sx * 1.82, 1.42, -3.2);
+    g.add(e);
+  });
+  const edgeRing = new T.Mesh(new T.TorusGeometry(3.32, 0.05, 8, 64), edgeMat);
+  edgeRing.rotation.x = Math.PI / 2;
+  edgeRing.position.set(0, 1.42, 5.1);
+  g.add(edgeRing);
 
-  seats = [];
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const nx = (c - (cols - 1) / 2) / ((cols - 1) / 2); // -1 .. 1
-      const x = (c - (cols - 1) / 2) * 1.05;
-      const z = -4.2 + r * 1.55 + Math.pow(Math.abs(nx), 1.6) * 0.75;
+  // LED 백스크린
+  screenCanvas = document.createElement('canvas');
+  screenCanvas.width = 1024;
+  screenCanvas.height = 320;
+  screenCtx = screenCanvas.getContext('2d');
+  screenTex = new T.CanvasTexture(screenCanvas);
+  screenTex.colorSpace = T.SRGBColorSpace;
+  const screen = new T.Mesh(new T.PlaneGeometry(28, 9), new T.MeshBasicMaterial({ map: screenTex, toneMapped: false }));
+  screen.position.set(0, 10.2, -25.4);
+  g.add(screen);
+  const screenFrame = new T.Mesh(new T.BoxGeometry(29.4, 10.4, 0.6), new T.MeshStandardMaterial({ color: 0x0d1219, roughness: 0.6, metalness: 0.4 }));
+  screenFrame.position.set(0, 10.2, -25.85);
+  g.add(screenFrame);
 
-      const seat = new T.Group();
-      const hd = new T.Mesh(handleGeo, handleMat);
-      hd.position.y = 0.28;
-      seat.add(hd);
+  // 무대 뒤 벽
+  const backWall = new T.Mesh(new T.PlaneGeometry(80, 34), new T.MeshStandardMaterial({ color: 0x070b11, roughness: 1 }));
+  backWall.position.set(0, 17, -27);
+  g.add(backWall);
 
-      const hm = headBaseMat.clone();
-      const head = new T.Mesh(headGeo, hm);
-      head.position.y = 0.62;
-      seat.add(head);
+  // 트러스
+  const trussMat = new T.MeshStandardMaterial({ color: 0x1a222d, roughness: 0.5, metalness: 0.7 });
+  const truss = new T.Mesh(new T.BoxGeometry(29, 0.4, 0.4), trussMat);
+  truss.position.set(0, 20, -13.5);
+  g.add(truss);
+  const truss2 = new T.Mesh(new T.BoxGeometry(29, 0.4, 0.4), trussMat);
+  truss2.position.set(0, 20, -20.5);
+  g.add(truss2);
 
-      const sm = new T.SpriteMaterial({
-        map: glowTex,
-        color: 0x2f7df6,
-        blending: T.AdditiveBlending,
-        transparent: true,
-        depthWrite: false,
-        opacity: 0.8
-      });
-      const sp = new T.Sprite(sm);
-      sp.position.y = 0.62;
-      sp.scale.set(0.95, 0.95, 1);
-      sp.renderOrder = 3;
-      seat.add(sp);
+  // 무대 빔 (스포트라이트 콘)
+  const beamGeo = new T.ConeGeometry(3.1, 30, 32, 1, true);
+  const beamVert = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+  const beamFrag = 'uniform vec3 uColor; uniform float uOpacity; varying vec2 vUv; void main(){ float fade = pow(vUv.y, 1.6); gl_FragColor = vec4(uColor, fade * uOpacity); }';
+  const fixtureMat = new T.MeshStandardMaterial({ color: 0x39424f, roughness: 0.4, metalness: 0.7 });
+  for (let i = 0; i < 5; i++) {
+    const bg = new T.Group();
+    bg.position.set(-12 + i * 6, 19.8, -13.5);
+    const mat = new T.ShaderMaterial({
+      uniforms: { uColor: { value: new T.Color(state.hex) }, uOpacity: { value: 0.15 } },
+      vertexShader: beamVert,
+      fragmentShader: beamFrag,
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      side: T.DoubleSide
+    });
+    const cone = new T.Mesh(beamGeo, mat);
+    cone.position.y = -15;
+    cone.renderOrder = 6;
+    bg.add(cone);
+    const fix = new T.Mesh(new T.BoxGeometry(0.55, 0.5, 0.55), fixtureMat);
+    bg.add(fix);
+    const lensMat = new T.MeshBasicMaterial({ color: 0x22c8ff, toneMapped: false });
+    const lens = new T.Mesh(new T.SphereGeometry(0.2, 12, 10), lensMat);
+    lens.position.y = -0.27;
+    bg.add(lens);
+    g.add(bg);
+    beamGroups.push(bg);
+    beamMats.push(mat);
+    beamLensMats.push(lensMat);
+  }
 
-      seat.position.set(x, -1.45, z);
-      g.add(seat);
-
-      seats.push({
-        group: seat,
-        headMat: hm,
-        spMat: sm,
-        sprite: sp,
-        phaseLR: c / (cols - 1),
-        phaseRL: 1 - c / (cols - 1),
-        phaseCO: Math.abs(nx),
-        swayPhase: c * 0.55 + r * 0.4
-      });
+  // ---- 객석 좌석 배치 ----
+  const list = [];
+  const floorRows = 14, floorCols = 25;
+  for (let r = 0; r < floorRows; r++) {
+    const z = -8.2 + r * 1.26;
+    for (let c = 0; c < floorCols; c++) {
+      const x = (c - 12) * 1.02;
+      if (Math.abs(x) < 1.95) continue;               // 런웨이 자리
+      if (Math.hypot(x, z - 5.1) < 3.95) continue;    // 원형 무대 자리
+      list.push({ x, y: 0, z });
     }
   }
+  const rings = 10, standCols = 48;
+  for (let k = 0; k < rings; k++) {
+    const radius = 17.0 + k * 1.55;
+    const y = 1.1 + k * 0.82;
+    for (let c = 0; c < standCols; c++) {
+      const a = (-72 + (c / (standCols - 1)) * 144) * Math.PI / 180;
+      const x = radius * Math.sin(a);
+      const z = -3.5 + radius * Math.cos(a);
+      list.push({ x, y, z });
+    }
+  }
+
+  const n = list.length;
+  // 매트릭스 좌표: x는 기본 무대 정면 카메라에 비친 화면 기준, y는 무대 앞뒤 깊이 기준
+  const pcam = new T.PerspectiveCamera(42, 690 / 520, 0.1, 400);
+  pcam.position.set(0, 46, 52);
+  pcam.lookAt(0, 0, -5);
+  pcam.updateMatrixWorld(true);
+  const proj = list.map((p) => {
+    const v3 = new T.Vector3(p.x, p.y + 0.72, p.z).project(pcam);
+    return { nx: v3.x, ny: v3.y };
+  });
+  const xs = proj.map((p) => p.nx).sort((a, b) => a - b);
+  const ys = proj.map((p) => p.ny).sort((a, b) => a - b);
+  const lo = Math.floor(n * 0.03), hi = Math.floor(n * 0.97);
+  const nxMin = xs[lo], nxMax = xs[hi], nyMin = ys[lo], nyMax = ys[hi];
+
+  for (let i = 0; i < n; i++) {
+    const p = list[i];
+    const us = clamp((proj[i].nx - nxMin) / (nxMax - nxMin) * 2 - 1, -1, 1);
+    const vs = clamp((nyMax - proj[i].ny) / (nyMax - nyMin), 0, 1);
+    seatMeta.push({
+      x: p.x, y: p.y, z: p.z, us, vs,
+      phaseLR: clamp((p.x + 27) / 54, 0, 1),
+      phaseRL: 1 - clamp((p.x + 27) / 54, 0, 1),
+      phaseCO: clamp(Math.hypot(p.x, p.z + 8) / 34, 0, 1),
+      rand: Math.random(),
+      col: Math.min(TEXT_GRID.cols - 1, Math.max(0, Math.floor((us * 0.5 + 0.5) * TEXT_GRID.cols))),
+      row: Math.min(TEXT_GRID.rows - 1, Math.max(0, Math.floor(vs * TEXT_GRID.rows)))
+    });
+  }
+
+  // 인스턴스 응원봉: 손잡이 + 헤드 크리스탈
+  const dummyObj = new T.Object3D();
+  const handleGeo = new T.CylinderGeometry(0.05, 0.07, 0.62, 6);
+  const handleMat = new T.MeshStandardMaterial({ color: 0x26303c, roughness: 0.6, metalness: 0.4 });
+  const handleMesh = new T.InstancedMesh(handleGeo, handleMat, n);
+  const headGeo = new T.OctahedronGeometry(0.16, 0);
+  const headMat = new T.MeshBasicMaterial({ toneMapped: false });
+  headMesh = new T.InstancedMesh(headGeo, headMat, n);
+  const c0 = new T.Color(0x000000);
+  for (let i = 0; i < n; i++) {
+    const p = seatMeta[i];
+    dummyObj.position.set(p.x, p.y + 0.31, p.z);
+    dummyObj.rotation.set(0, p.rand * 6.28, 0);
+    dummyObj.scale.set(1, 1, 1);
+    dummyObj.updateMatrix();
+    handleMesh.setMatrixAt(i, dummyObj.matrix);
+    dummyObj.position.set(p.x, p.y + 0.72, p.z);
+    dummyObj.rotation.set(p.rand * 1.2, p.rand * 6.28, p.rand * 0.9);
+    dummyObj.updateMatrix();
+    headMesh.setMatrixAt(i, dummyObj.matrix);
+    headMesh.setColorAt(i, c0);
+  }
+  handleMesh.instanceMatrix.needsUpdate = true;
+  headMesh.instanceMatrix.needsUpdate = true;
+  if (headMesh.instanceColor) headMesh.instanceColor.needsUpdate = true;
+  g.add(handleMesh);
+  g.add(headMesh);
+
+  // 글로우 헤일로 (Points)
+  const posArr = new Float32Array(n * 3);
+  haloArr = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const p = seatMeta[i];
+    posArr[i * 3] = p.x;
+    posArr[i * 3 + 1] = p.y + 0.72;
+    posArr[i * 3 + 2] = p.z;
+  }
+  haloGeo = new T.BufferGeometry();
+  haloGeo.setAttribute('position', new T.BufferAttribute(posArr, 3));
+  haloGeo.setAttribute('color', new T.BufferAttribute(haloArr, 3));
+  const haloMat = new T.PointsMaterial({
+    size: 1.7,
+    map: glowTex,
+    vertexColors: true,
+    transparent: true,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+    sizeAttenuation: true,
+    toneMapped: false
+  });
+  const halo = new T.Points(haloGeo, haloMat);
+  halo.renderOrder = 5;
+  g.add(halo);
 
   return g;
 }
 
+/* ---------- 단일 응원봉 장면 ---------- */
+function makeStarShape(outer, inner, points) {
+  const s = new T.Shape();
+  const total = points * 2;
+  for (let i = 0; i < total; i++) {
+    const r = (i % 2 === 0) ? outer : inner;
+    const a = (i / total) * Math.PI * 2 + Math.PI / 2;
+    const x = Math.cos(a) * r;
+    const y = Math.sin(a) * r;
+    if (i === 0) s.moveTo(x, y);
+    else s.lineTo(x, y);
+  }
+  s.closePath();
+  return s;
+}
+
+function makeHeartShape(s) {
+  const sh = new T.Shape();
+  sh.moveTo(0, -0.62 * s);
+  sh.bezierCurveTo(-0.15 * s, -0.45 * s, -0.9 * s, -0.05 * s, -0.9 * s, 0.38 * s);
+  sh.bezierCurveTo(-0.9 * s, 0.78 * s, -0.42 * s, 0.86 * s, 0, 0.5 * s);
+  sh.bezierCurveTo(0.42 * s, 0.86 * s, 0.9 * s, 0.78 * s, 0.9 * s, 0.38 * s);
+  sh.bezierCurveTo(0.9 * s, -0.05 * s, 0.15 * s, -0.45 * s, 0, -0.62 * s);
+  return sh;
+}
+
+function buildSingle(glowTex) {
+  const g = new T.Group();
+
+  const matBody = new T.MeshStandardMaterial({ color: 0xe9eef5, roughness: 0.3, metalness: 0.5 });
+  const matGrip = new T.MeshStandardMaterial({ color: 0x1b212a, roughness: 0.82, metalness: 0.08 });
+  const matDark = new T.MeshStandardMaterial({ color: 0x252d38, roughness: 0.45, metalness: 0.55 });
+  const matMetal = new T.MeshStandardMaterial({ color: 0xd9e2ec, roughness: 0.18, metalness: 0.95 });
+  const matNavy = new T.MeshStandardMaterial({ color: 0x17688f, roughness: 0.4, metalness: 0.35 });
+
+  // 받침 디스크
+  const disc = new T.Mesh(new T.CylinderGeometry(2.4, 2.5, 0.1, 72), new T.MeshStandardMaterial({ color: 0x111821, roughness: 0.85, metalness: 0.2 }));
+  disc.position.y = -3.08;
+  g.add(disc);
+  const discRing = new T.Mesh(new T.TorusGeometry(2.12, 0.014, 8, 120), new T.MeshBasicMaterial({ color: 0x2a4257 }));
+  discRing.rotation.x = Math.PI / 2;
+  discRing.position.y = -3.02;
+  g.add(discRing);
+
+  const rig = new T.Group();
+  g.add(rig);
+  penRig = rig;
+
+  // 손잡이: 아래로 살짝 넓어지는 플레어드 테이퍼
+  const prof = [
+    [0.00, -2.72], [0.60, -2.72], [0.595, -2.52], [0.560, -2.18], [0.520, -1.80],
+    [0.482, -1.36], [0.458, -0.92], [0.448, -0.48], [0.462, -0.22], [0.525, -0.07]
+  ].map((p) => new T.Vector2(p[0], p[1]));
+  const handle = new T.Mesh(new T.LatheGeometry(prof, 64), matBody);
+  rig.add(handle);
+
+  // 하단 플레어 캡 · 스트랩 고리
+  const cap = new T.Mesh(new T.CylinderGeometry(0.625, 0.615, 0.075, 56), matDark);
+  cap.position.y = -2.74;
+  rig.add(cap);
+  const lug = new T.Mesh(new T.BoxGeometry(0.16, 0.16, 0.14), matMetal);
+  lug.position.set(0, -2.80, 0);
+  rig.add(lug);
+  const strap = new T.Mesh(new T.TorusGeometry(0.18, 0.036, 12, 40), matMetal);
+  strap.position.set(0, -2.98, 0);
+  rig.add(strap);
+
+  // 러버 그립 + 그립 홈
+  const gripProf = [
+    [0.612, -2.70], [0.606, -2.50], [0.572, -2.18], [0.532, -1.80], [0.502, -1.48]
+  ].map((p) => new T.Vector2(p[0], p[1]));
+  const grip = new T.Mesh(new T.LatheGeometry(gripProf, 64), matGrip);
+  rig.add(grip);
+  [-2.42, -2.22, -2.02, -1.82].forEach((yy) => {
+    const rr = 0.612 - ((yy + 2.70) / 1.22) * 0.105;
+    const rib = new T.Mesh(new T.TorusGeometry(rr + 0.004, 0.011, 6, 64), matDark);
+    rib.rotation.x = Math.PI / 2;
+    rib.position.y = yy;
+    rig.add(rib);
+  });
+
+  // 사각 버튼 패널
+  const panel = new T.Mesh(new T.BoxGeometry(0.34, 0.74, 0.13), matDark);
+  panel.position.set(0, -1.02, 0.43);
+  rig.add(panel);
+  const btn1 = new T.Mesh(new T.CylinderGeometry(0.058, 0.058, 0.035, 20), matMetal);
+  btn1.rotation.x = Math.PI / 2;
+  btn1.position.set(0, -0.86, 0.51);
+  rig.add(btn1);
+  const btn2 = new T.Mesh(new T.CylinderGeometry(0.058, 0.058, 0.035, 20), matMetal);
+  btn2.rotation.x = Math.PI / 2;
+  btn2.position.set(0, -1.14, 0.51);
+  rig.add(btn2);
+  indicatorMat = new T.MeshBasicMaterial({ color: 0x22c8ff, toneMapped: false });
+  const led = new T.Mesh(new T.BoxGeometry(0.14, 0.05, 0.02), indicatorMat);
+  led.position.set(0, -0.70, 0.50);
+  rig.add(led);
+
+  // 크라운형 금속 칼라(넥)
+  const collar = new T.Mesh(new T.CylinderGeometry(0.56, 0.50, 0.34, 48), matMetal);
+  collar.position.y = 0.10;
+  rig.add(collar);
+  const crownRing = new T.Mesh(new T.TorusGeometry(0.57, 0.045, 10, 48), matMetal);
+  crownRing.rotation.x = Math.PI / 2;
+  crownRing.position.y = 0.26;
+  rig.add(crownRing);
+  const teeth = 12;
+  for (let i = 0; i < teeth; i++) {
+    const a = (i / teeth) * Math.PI * 2;
+    const tooth = new T.Mesh(new T.BoxGeometry(0.1, 0.19, 0.075), matMetal);
+    tooth.position.set(Math.sin(a) * 0.57, 0.36, Math.cos(a) * 0.57);
+    tooth.rotation.y = a;
+    rig.add(tooth);
+  }
+  const topPlate = new T.Mesh(new T.CylinderGeometry(0.58, 0.58, 0.06, 48), matDark);
+  topPlate.position.y = 0.47;
+  rig.add(topPlate);
+  const band = new T.Mesh(new T.TorusGeometry(0.565, 0.022, 8, 48), matNavy);
+  band.rotation.x = Math.PI / 2;
+  band.position.y = 0.04;
+  rig.add(band);
+
+  // 연결 암 (칼라 → 링 베젤)
+  const headY = 2.02;
+  [-1, 1].forEach((sx) => {
+    const arm = new T.Mesh(new T.CylinderGeometry(0.045, 0.055, 0.7, 12), matMetal);
+    arm.position.set(sx * 0.5, 0.80, 0);
+    arm.rotation.z = sx * -0.1;
+    rig.add(arm);
+  });
+
+  // 외부 투명 링 베젤
+  bezelMat = new T.MeshPhysicalMaterial({
+    color: 0xd8f3ff,
+    roughness: 0.05,
+    metalness: 0,
+    clearcoat: 1,
+    clearcoatRoughness: 0.03,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+    emissive: new T.Color(state.hex),
+    emissiveIntensity: 0.35
+  });
+  const bezel = new T.Mesh(new T.TorusGeometry(1.16, 0.085, 20, 80), bezelMat);
+  bezel.position.y = headY;
+  bezel.renderOrder = 4;
+  rig.add(bezel);
+  const bezelRim = new T.Mesh(new T.TorusGeometry(1.265, 0.022, 8, 80), matMetal);
+  bezelRim.position.y = headY;
+  rig.add(bezelRim);
+  const bezelIn = new T.Mesh(new T.TorusGeometry(1.045, 0.018, 8, 80), matMetal);
+  bezelIn.position.y = headY;
+  rig.add(bezelIn);
+
+  // 헤드 크리스탈 4종
+  headSpin = new T.Group();
+  headSpin.position.y = headY;
+  rig.add(headSpin);
+
+  const crystalMat = new T.MeshPhysicalMaterial({
+    color: 0xd9f5ff,
+    roughness: 0.06,
+    metalness: 0.02,
+    clearcoat: 1,
+    clearcoatRoughness: 0.02,
+    flatShading: true,
+    transparent: true,
+    opacity: 0.95,
+    emissive: new T.Color(state.hex),
+    emissiveIntensity: 1.1
+  });
+  const edgeMatL = new T.LineBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.85,
+    blending: T.AdditiveBlending,
+    toneMapped: false,
+    depthWrite: false
+  });
+  headMats = { crystalMat, edgeMatL };
+
+  Object.keys(headGroups).forEach((k) => { delete headGroups[k]; });
+
+  function addShape(id, mesh, edgeThreshold) {
+    const grp = new T.Group();
+    mesh.material = crystalMat;
+    mesh.add(new T.LineSegments(new T.EdgesGeometry(mesh.geometry, edgeThreshold), edgeMatL));
+    grp.add(mesh);
+    headGroups[id] = grp;
+    headSpin.add(grp);
+    return grp;
+  }
+
+  // 다이아
+  const dia = new T.Mesh(new T.OctahedronGeometry(0.66, 0));
+  dia.scale.set(0.92, 1.32, 0.92);
+  addShape('diamond', dia, 10);
+
+  // 별
+  const starGeo = new T.ExtrudeGeometry(makeStarShape(0.9, 0.4, 5), {
+    depth: 0.24, bevelEnabled: true, bevelThickness: 0.045, bevelSize: 0.045, bevelSegments: 2, curveSegments: 1
+  });
+  starGeo.translate(0, 0, -0.12);
+  addShape('star', new T.Mesh(starGeo), 25);
+
+  // 오브 링
+  const ringGrp = new T.Group();
+  const ringMesh = new T.Mesh(new T.TorusGeometry(0.68, 0.165, 8, 36), crystalMat);
+  ringMesh.add(new T.LineSegments(new T.EdgesGeometry(ringMesh.geometry, 20), edgeMatL));
+  ringGrp.add(ringMesh);
+  const orbMesh = new T.Mesh(new T.IcosahedronGeometry(0.36, 1), crystalMat);
+  orbMesh.add(new T.LineSegments(new T.EdgesGeometry(orbMesh.geometry, 1), edgeMatL));
+  ringGrp.add(orbMesh);
+  headGroups.ring = ringGrp;
+  headSpin.add(ringGrp);
+
+  // 하트
+  const heartGeo = new T.ExtrudeGeometry(makeHeartShape(1), {
+    depth: 0.26, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 2, curveSegments: 12
+  });
+  heartGeo.center();
+  addShape('heart', new T.Mesh(heartGeo), 25);
+
+  // 글로우 스프라이트 · 내부 라이트
+  glowMat = new T.SpriteMaterial({
+    map: glowTex, color: 0x22c8ff, blending: T.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.85
+  });
+  glowSprite = new T.Sprite(glowMat);
+  glowSprite.position.y = headY;
+  glowSprite.scale.set(4.8, 4.8, 1);
+  glowSprite.renderOrder = 2;
+  rig.add(glowSprite);
+  innerLight = new T.PointLight(0x22c8ff, 14, 12, 2);
+  innerLight.position.y = headY;
+  rig.add(innerLight);
+
+  return g;
+}
+
+function applyHeadVisibility() {
+  Object.keys(headGroups).forEach((id) => {
+    headGroups[id].visible = (id === state.head);
+  });
+}
+
+/* ---------- 초기화 · 카메라 ---------- */
 function init3D() {
   vpEl = $('viewport');
   const canvas = $('gl');
@@ -760,58 +1062,57 @@ function init3D() {
   renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.1;
+  renderer.toneMappingExposure = 1.12;
   renderer.outputColorSpace = T.SRGBColorSpace;
 
   scene = new T.Scene();
-  scene.background = new T.Color(0x11161d);
+  scene.background = new T.Color(0x05080d);
+  scene.fog = new T.FogExp2(0x05080d, 0.0075);
 
-  camera = new T.PerspectiveCamera(38, 1, 0.1, 200);
-  camera.position.set(...CAM.single.pos);
+  camera = new T.PerspectiveCamera(42, 1, 0.1, 400);
 
   controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.enablePan = false;
-  controls.minDistance = 2.2;
-  controls.maxDistance = 34;
-  controls.minPolarAngle = 0.1;
-  controls.maxPolarAngle = Math.PI * 0.62;
-  controls.target.set(...CAM.single.target);
-  controls.update();
+  controls.minDistance = 2;
+  controls.maxDistance = 120;
+  controls.minPolarAngle = 0.03;
+  controls.maxPolarAngle = Math.PI * 0.495;
+  controls.addEventListener('start', () => { camTween = null; });
 
-  // 조명
-  scene.add(new T.HemisphereLight(0xa9c7e4, 0x0a0e13, 0.65));
-  const key = new T.DirectionalLight(0xffffff, 1.5);
-  key.position.set(6, 9, 7);
+  scene.add(new T.HemisphereLight(0xa9c7e4, 0x0a0e13, 0.6));
+  const key = new T.DirectionalLight(0xffffff, 1.1);
+  key.position.set(10, 22, 18);
   scene.add(key);
   const rim = new T.DirectionalLight(0x4d8fd6, 0.7);
-  rim.position.set(-7, 3, -5);
+  rim.position.set(-14, 10, -18);
   scene.add(rim);
-  const fill = new T.DirectionalLight(0xffffff, 0.35);
-  fill.position.set(-3, -4, 5);
-  scene.add(fill);
+
+  tmpColor = new T.Color();
+  tmpColor2 = new T.Color();
+  baseCol = new T.Color(state.hex);
+  whiteCol = new T.Color(0xffffff);
+  heartCol = new T.Color('#FF4B96');
+  starCol = new T.Color('#FFD25E');
 
   const glowTex = makeGlowTexture();
 
-  const single = buildSingle(glowTex);
-  singleGroup = single.group;
-  penRig = single.rig;
+  arenaGroup = buildArena(glowTex);
+  scene.add(arenaGroup);
+
+  singleGroup = buildSingle(glowTex);
   scene.add(singleGroup);
 
-  audienceGroup = buildAudience(glowTex);
-  audienceGroup.visible = false;
-  scene.add(audienceGroup);
-
-  baseCol = new T.Color(state.hex);
-  tmpCol = new T.Color();
+  applyHeadVisibility();
 
   const ro = new ResizeObserver(resize3D);
   ro.observe(vpEl);
   resize3D();
 
   threeReady = true;
-  setView(state.view);
+  lastNow = performance.now();
+  setCam(state.cam, true);
   requestAnimationFrame(animate);
 }
 
@@ -825,25 +1126,38 @@ function resize3D() {
   camera.updateProjectionMatrix();
 }
 
-function setView(view) {
-  state.view = view;
-  const isSingle = view === 'single';
-  $('modeSingle').classList.toggle('active', isSingle);
-  $('modeAudience').classList.toggle('active', !isSingle);
-  $('vpLabel').textContent = isSingle ? 'VIEW 01 · SINGLE PENLIGHT' : 'VIEW 02 · AUDIENCE WAVE — 77 SEATS';
+function setCam(preset, instant = false) {
+  const p = CAM_PRESETS[preset];
+  if (!p) return;
+  state.cam = preset;
+  state.view = p.view;
+  const isSingle = p.view === 'single';
+
   if (threeReady) {
     singleGroup.visible = isSingle;
-    audienceGroup.visible = !isSingle;
-    resetCamera();
+    arenaGroup.visible = !isSingle;
+    controls.maxPolarAngle = p.maxPolar;
+    if (instant) {
+      camera.position.set(p.pos[0], p.pos[1], p.pos[2]);
+      controls.target.set(p.target[0], p.target[1], p.target[2]);
+      controls.update();
+      camTween = null;
+    } else {
+      camTween = {
+        p0: camera.position.clone(),
+        p1: new T.Vector3(p.pos[0], p.pos[1], p.pos[2]),
+        t0: controls.target.clone(),
+        t1: new T.Vector3(p.target[0], p.target[1], p.target[2]),
+        start: performance.now(),
+        dur: 750
+      };
+    }
   }
-}
 
-function resetCamera() {
-  if (!threeReady) return;
-  const c = CAM[state.view];
-  camera.position.set(...c.pos);
-  controls.target.set(...c.target);
-  controls.update();
+  $$('.cam-btn').forEach((b) => b.classList.toggle('active', b.dataset.cam === preset));
+  $('vpLabel').textContent = p.label;
+  if (isSingle) $('seatCount').textContent = '단일 응원봉 · 헤드 모양 4종 · 외부 투명 링 베젤';
+  else if (seatMeta.length) $('seatCount').textContent = `객석 ${seatMeta.length}석 · 무대 빔 5기 · LED 백스크린`;
 }
 
 /* ---------- 패턴 함수 ---------- */
@@ -853,7 +1167,7 @@ function evalPattern(t, phase) {
     case 'static':
       return { intensity: 1, hueShift: null };
     case 'breath': {
-      const w = 0.5 - 0.5 * Math.cos(Math.PI * beat * t); // 2박자 주기
+      const w = 0.5 - 0.5 * Math.cos(Math.PI * beat * t);
       return { intensity: 0.15 + 0.85 * w, hueShift: null };
     }
     case 'strobe': {
@@ -877,87 +1191,299 @@ function evalPattern(t, phase) {
   return { intensity: 1, hueShift: null };
 }
 
+/* ---------- 글자 매트릭스 ---------- */
+function buildTextGrid(t) {
+  if (!textCanvas) {
+    textCanvas = document.createElement('canvas');
+    textCanvas.width = TEXT_GRID.cols * TEXT_GRID.cell;
+    textCanvas.height = TEXT_GRID.rows * TEXT_GRID.cell;
+    textCtx = textCanvas.getContext('2d', { willReadFrequently: true });
+  }
+  const W = textCanvas.width, H = textCanvas.height;
+  textCtx.fillStyle = '#000';
+  textCtx.fillRect(0, 0, W, H);
+  const text = (state.matrixText || '').trim() || 'r-906';
+  textCtx.font = 'bold 124px Arial, Helvetica, sans-serif';
+  textCtx.textAlign = 'left';
+  textCtx.textBaseline = 'middle';
+  textCtx.lineJoin = 'round';
+  textCtx.lineWidth = 4;
+  const tw = textCtx.measureText(text).width;
+  const speed = 60 * (state.bpm / 110);
+  const span = tw + W;
+  const off = (t * speed) % span;
+  textCtx.fillStyle = '#fff';
+  textCtx.strokeStyle = '#fff';
+  textCtx.strokeText(text, W - off, 88);
+  textCtx.fillText(text, W - off, 88);
+  const data = textCtx.getImageData(0, 0, W, H).data;
+  const grid = new Uint8Array(TEXT_GRID.cols * TEXT_GRID.rows);
+  const cell = TEXT_GRID.cell;
+  for (let r = 0; r < TEXT_GRID.rows; r++) {
+    for (let c = 0; c < TEXT_GRID.cols; c++) {
+      const px = (r * cell + 8) * W + (c * cell + 8);
+      grid[r * TEXT_GRID.cols + c] = data[px * 4];
+    }
+  }
+  return grid;
+}
+
+/* ---------- 무대 백스크린 ---------- */
+function drawStageScreen(t, force) {
+  if (!screenCtx) return;
+  if (!force && t - screenLast < 0.08) return;
+  screenLast = t;
+  const w = screenCanvas.width, h = screenCanvas.height;
+  const ctx = screenCtx;
+  const beat = state.bpm / 60;
+  const r = state.r, g = state.g, b = state.b;
+
+  ctx.save();
+  ctx.fillStyle = '#04070c';
+  ctx.fillRect(0, 0, w, h);
+
+  const glow = ctx.createRadialGradient(w / 2, h * 0.46, 20, w / 2, h * 0.46, w * 0.55);
+  glow.addColorStop(0, `rgba(${r},${g},${b},0.24)`);
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, h);
+
+  const dim = state.power ? (0.45 + 0.55 * state.dimmer / 100) : 0.12;
+  ctx.globalAlpha = dim;
+
+  ctx.font = 'bold 24px Arial, sans-serif';
+  ctx.fillStyle = '#7fb7d6';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText('LIVE', 28, 22);
+  ctx.textAlign = 'right';
+  ctx.fillText(state.auto ? CUES[state.autoCue].label : 'STAGE', w - 28, 22);
+
+  const title = (state.artist && state.artist.trim()) ? state.artist.trim().slice(0, 18) : 'r-906';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  let fs = 156;
+  ctx.font = `900 ${fs}px Arial, Helvetica, sans-serif`;
+  const tw = ctx.measureText(title).width;
+  if (tw > w - 120) {
+    fs = Math.floor(fs * (w - 120) / tw);
+    ctx.font = `900 ${fs}px Arial, Helvetica, sans-serif`;
+  }
+  const grad = ctx.createLinearGradient(0, h * 0.24, 0, h * 0.74);
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(1, `rgb(${r},${g},${b})`);
+  ctx.fillStyle = grad;
+  ctx.shadowColor = `rgb(${r},${g},${b})`;
+  ctx.shadowBlur = 34;
+  ctx.fillText(title, w / 2, h * 0.46);
+  ctx.shadowBlur = 0;
+
+  const bars = 28;
+  const gap = (w - 120) / bars;
+  ctx.fillStyle = `rgb(${r},${g},${b})`;
+  for (let i = 0; i < bars; i++) {
+    const a = 0.5 + 0.5 * Math.sin(t * beat * Math.PI + i * 0.9) * Math.sin(t * 1.7 + i * 0.37);
+    const bh = 8 + 38 * Math.abs(a) * (state.power ? 1 : 0.1);
+    ctx.globalAlpha = dim * 0.85;
+    ctx.fillRect(60 + i * gap, h - 24 - bh, 8, bh);
+  }
+
+  const sy = (t * 90) % h;
+  ctx.globalAlpha = 0.08;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, sy, w, 2);
+  ctx.restore();
+
+  screenTex.needsUpdate = true;
+}
+
+/* ---------- 프레임 갱신 ---------- */
 function updateSingle(t) {
   const beat = state.bpm / 60;
   baseCol.set(state.hex);
 
-  if (state.power) {
-    const res = evalPattern(t, 0);
-    tmpCol.copy(baseCol);
-    if (res.hueShift != null) tmpCol.setHSL(res.hueShift, 1.0, 0.5, T.SRGBColorSpace);
-    const eff = res.intensity * (state.dimmer / 100);
+  let res = { intensity: 0, hueShift: null };
+  if (state.power) res = evalPattern(t, 0);
+  const eff = state.power ? clamp(res.intensity, 0, 1) * (state.dimmer / 100) : 0;
 
-    coreMat.color.copy(tmpCol).multiplyScalar(0.18 + 2.5 * eff);
-    globeMat.emissive.copy(tmpCol);
-    globeMat.emissiveIntensity = 0.08 + 1.6 * eff;
-    glowMat.color.copy(tmpCol);
-    glowMat.opacity = 0.06 + 0.9 * eff;
-    const gs = 2.6 + 2.9 * eff;
-    glowSprite.scale.set(gs, gs, 1);
-    innerLight.color.copy(tmpCol);
-    innerLight.intensity = 16 * eff;
-    indicatorMat.color.copy(tmpCol).multiplyScalar(0.5 + 1.6 * eff);
-  } else {
-    coreMat.color.setRGB(0.012, 0.016, 0.022);
-    globeMat.emissiveIntensity = 0;
-    glowMat.opacity = 0;
-    innerLight.intensity = 0;
-    indicatorMat.color.setRGB(0.07, 0.08, 0.09);
-  }
+  if (state.power && res.hueShift != null) tmpColor.setHSL(res.hueShift, 1, 0.55, T.SRGBColorSpace);
+  else tmpColor.copy(baseCol);
+
+  const cm = headMats.crystalMat;
+  cm.emissive.copy(tmpColor);
+  cm.emissiveIntensity = 0.12 + 1.9 * eff;
+  tmpColor2.copy(tmpColor).lerp(whiteCol, 0.55);
+  cm.color.copy(tmpColor2);
+  headMats.edgeMatL.opacity = 0.15 + 0.8 * eff;
+
+  bezelMat.emissive.copy(tmpColor);
+  bezelMat.emissiveIntensity = 0.12 + 0.7 * eff;
+  bezelMat.opacity = 0.28 + 0.14 * eff;
+
+  glowMat.color.copy(tmpColor);
+  glowMat.opacity = 0.05 + 0.9 * eff;
+  const gs = 2.6 + 3.0 * eff;
+  glowSprite.scale.set(gs, gs, 1);
+
+  innerLight.color.copy(tmpColor);
+  innerLight.intensity = 18 * eff;
+  indicatorMat.color.copy(tmpColor).multiplyScalar(0.25 + 1.6 * eff);
+
+  headSpin.rotation.y = t * 1.05;
+  headSpin.rotation.z = Math.sin(t * 0.7) * 0.1;
+  const hs = 1 + 0.05 * Math.sin(t * beat * Math.PI * 2);
+  headSpin.scale.set(hs, hs, hs);
 
   if (state.motion && state.power) {
-    penRig.rotation.z = Math.sin(t * beat * Math.PI) * 0.24;
-    penRig.rotation.x = Math.sin(t * beat * Math.PI * 0.5) * 0.06;
-    penRig.position.x = Math.sin(t * beat * Math.PI) * 0.15;
+    penRig.rotation.z = Math.sin(t * beat * Math.PI) * 0.2;
+    penRig.rotation.x = Math.sin(t * beat * Math.PI * 0.5) * 0.05;
+    penRig.position.x = Math.sin(t * beat * Math.PI) * 0.12;
   } else {
-    penRig.rotation.z = 0;
-    penRig.rotation.x = 0;
+    penRig.rotation.set(0, 0, 0);
     penRig.position.x = 0;
   }
 }
 
-function updateAudience(t) {
+function updateArena(t) {
   const beat = state.bpm / 60;
   baseCol.set(state.hex);
+  const loc = state.power ? state.dimmer / 100 : 0;
+  const m = state.matrix;
+  let grid = null;
+  if (state.power && m === 'text') grid = buildTextGrid(t);
 
-  for (const s of seats) {
-    const phase = state.waveDir === 'lr' ? s.phaseLR : state.waveDir === 'rl' ? s.phaseRL : s.phaseCO;
-    const res = evalPattern(t, phase);
+  const n = seatMeta.length;
+  for (let i = 0; i < n; i++) {
+    const s = seatMeta[i];
+    let on = 0;
+    let col = baseCol;
 
-    if (state.power) {
-      tmpCol.copy(baseCol);
-      if (res.hueShift != null) tmpCol.setHSL(res.hueShift, 1.0, 0.5, T.SRGBColorSpace);
-      const eff = res.intensity * (state.dimmer / 100);
-
-      s.headMat.emissive.copy(tmpCol);
-      s.headMat.emissiveIntensity = 0.06 + 2.4 * eff;
-      s.spMat.color.copy(tmpCol);
-      s.spMat.opacity = 0.03 + 0.92 * eff;
-      const sc = 0.45 + 0.95 * eff;
-      s.sprite.scale.set(sc, sc, 1);
-    } else {
-      s.headMat.emissiveIntensity = 0.02;
-      s.spMat.opacity = 0;
-      s.sprite.scale.set(0.3, 0.3, 1);
+    if (m === 'off') {
+      const phase = state.waveDir === 'lr' ? s.phaseLR : state.waveDir === 'rl' ? s.phaseRL : s.phaseCO;
+      const res = evalPattern(t, phase);
+      on = res.intensity;
+      if (state.pattern === 'rainbow') col = tmpColor2.setHSL(res.hueShift, 1, 0.55, T.SRGBColorSpace);
+      if (state.pattern === 'wave') on *= 0.88 + 0.12 * Math.sin(t * 2.6 + s.rand * 20);
+    } else if (m === 'heart') {
+      const pulse = 1 + 0.055 * Math.sin(t * beat * Math.PI);
+      const X = (s.us * 1.8) / pulse;
+      const Y = (((0.5 - s.vs) * 2.75) + 0.08) / pulse;
+      const q = X * X + Y * Y - 1;
+      const f = q * q * q - X * X * Y * Y * Y;
+      on = f < 0 ? 0.72 + 0.28 * (0.5 + 0.5 * Math.sin(t * beat * Math.PI)) : 0;
+      col = heartCol;
+    } else if (m === 'star') {
+      const pulse = 1 + 0.05 * Math.sin(t * beat * Math.PI);
+      const X = s.us * 1.65;
+      const Y = (0.5 - s.vs) * 2.5;
+      const r = Math.hypot(X, Y);
+      const ang = Math.atan2(X, Y) - t * 0.35;
+      const k = 5;
+      const seg = 2 * Math.PI / k;
+      const a = ((ang % seg) + seg) % seg;
+      const edge = Math.cos(Math.PI / k) / Math.cos(a - Math.PI / k);
+      const inside = r < edge * 0.94 * pulse;
+      on = inside ? 0.78 + 0.22 * (0.5 + 0.5 * Math.sin(t * beat * Math.PI * 2 + s.rand * 6.28)) : 0;
+      col = starCol;
+    } else if (m === 'waves') {
+      const X = s.us * 1.1;
+      const Y = (0.5 - s.vs) * 2.0;
+      const sw = 0.5 + 0.5 * Math.sin((X * 1.8 + Y * 2.4 - t * beat * 1.3) * Math.PI);
+      on = 0.12 + 0.88 * Math.pow(sw, 2.0);
+      col = baseCol;
+    } else if (m === 'ripple') {
+      const X = s.us * 1.1;
+      const Y = (0.5 - s.vs) * 2.0;
+      const d = Math.hypot(X, Y);
+      const sw = 0.5 + 0.5 * Math.sin(d * 7.0 - t * beat * 2.0 * Math.PI);
+      on = 0.07 + 0.93 * Math.pow(sw, 2.4);
+      col = baseCol;
+    } else if (m === 'rainbow') {
+      const hue = (((s.us + 1) * 0.24 + s.vs * 0.3 + t * 0.07) % 1 + 1) % 1;
+      col = tmpColor2.setHSL(hue, 1, 0.56, T.SRGBColorSpace);
+      on = 0.88 + 0.12 * Math.sin(t * beat * Math.PI * 2 + s.us * 3);
+    } else if (m === 'check') {
+      const cell = s.col + s.row;
+      const flip = Math.floor(t * beat * 2) % 2;
+      on = (cell + flip) % 2 === 0 ? 1 : 0;
+      col = baseCol;
+    } else if (m === 'text' && grid) {
+      const gv = grid[s.row * TEXT_GRID.cols + s.col];
+      on = gv > 110 ? 1 : 0;
+      col = baseCol;
     }
 
-    if (state.motion) {
-      s.group.rotation.z = Math.sin(t * beat * Math.PI + s.swayPhase) * 0.16;
-      s.group.rotation.x = Math.sin(t * beat * Math.PI * 0.5 + s.swayPhase) * 0.05;
-    } else {
-      s.group.rotation.z = 0;
-      s.group.rotation.x = 0;
-    }
+    const eff = state.power ? clamp(on, 0, 1) * loc : 0;
+    if (eff > 0.002) tmpColor.copy(col).multiplyScalar(0.1 + 1.55 * eff);
+    else tmpColor.setRGB(0.006, 0.007, 0.009);
+    headMesh.setColorAt(i, tmpColor);
+    haloArr[i * 3] = col.r * eff * 0.95;
+    haloArr[i * 3 + 1] = col.g * eff * 0.95;
+    haloArr[i * 3 + 2] = col.b * eff * 0.95;
   }
+  headMesh.instanceColor.needsUpdate = true;
+  haloGeo.attributes.color.needsUpdate = true;
+
+  // 무대 엣지 조명
+  let pulse = 0.75 + 0.25 * Math.sin(t * beat * Math.PI);
+  if (state.pattern === 'strobe') pulse = ((t * beat * 4) % 1) < 0.32 ? 1 : 0.12;
+  else if (state.pattern === 'heartbeat') {
+    const p = (t * beat) % 1;
+    pulse = Math.min(1, Math.exp(-Math.pow((p - 0.08) / 0.055, 2)) + 0.65 * Math.exp(-Math.pow((p - 0.30) / 0.06, 2)));
+  }
+  const edgeEff = state.power ? (state.dimmer / 100) * pulse : 0;
+  const stageCol = m === 'heart' ? heartCol : m === 'star' ? starCol : baseCol;
+  edgeMat.color.copy(stageCol).multiplyScalar(0.18 + 1.0 * edgeEff);
+
+  // 무대 빔
+  for (let i = 0; i < beamGroups.length; i++) {
+    const bg = beamGroups[i];
+    const ph = i * 1.37;
+    const sweep = state.pattern === 'strobe' ? 2.4 : state.pattern === 'wave' ? 1.0 : 0.55;
+    const tiltZ = Math.sin(t * sweep * Math.PI * 0.5 + ph) * 0.42;
+    const tiltX = -0.42 + Math.sin(t * 0.33 + ph * 0.8) * 0.2;
+    bg.rotation.set(tiltX, 0, tiltZ);
+    let bcol = stageCol;
+    if (state.pattern === 'rainbow') bcol = tmpColor2.setHSL((t * 0.15 + i * 0.2) % 1, 1, 0.55, T.SRGBColorSpace);
+    beamMats[i].uniforms.uColor.value.copy(bcol);
+    beamMats[i].uniforms.uOpacity.value = 0.15 * edgeEff;
+    beamLensMats[i].color.copy(bcol).multiplyScalar(0.2 + 1.3 * edgeEff);
+  }
+
+  drawStageScreen(t);
 }
 
 function animate(now) {
   requestAnimationFrame(animate);
   if (!threeReady) return;
   const t = now / 1000;
+  const dt = Math.min(0.12, Math.max(0, (now - lastNow) / 1000));
+  lastNow = now;
+
+  if (state.auto) {
+    state.autoBeats += dt * (state.bpm / 60);
+    const cue = CUES[state.autoCue];
+    if (state.autoBeats >= cue.beats) {
+      const over = state.autoBeats - cue.beats;
+      applyCue((state.autoCue + 1) % CUES.length);
+      state.autoBeats = over;
+    }
+    if (now - lastUi > 90) {
+      lastUi = now;
+      updateShowStatus();
+    }
+  }
 
   if (state.view === 'single') updateSingle(t);
-  else updateAudience(t);
+  else updateArena(t);
+
+  if (camTween) {
+    const k = Math.min(1, (now - camTween.start) / camTween.dur);
+    const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    camera.position.lerpVectors(camTween.p0, camTween.p1, e);
+    controls.target.lerpVectors(camTween.t0, camTween.t1, e);
+    if (k >= 1) camTween = null;
+  }
 
   controls.update();
   renderer.render(scene, camera);
@@ -971,8 +1497,10 @@ function animate(now) {
 /* ---------- 시작 ---------- */
 buildPresets();
 buildPatterns();
+buildHeads();
+buildMatrix();
 buildCues();
 bindEvents();
 refreshUI();
-setTab('sim');
+setTab('console');
 loadThree();
