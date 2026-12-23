@@ -314,7 +314,6 @@ function bindEvents() {
   $('copyHex').addEventListener('click', (e) => copyText($('hexBytes').textContent.trim(), e.currentTarget));
   $('vpRetry').addEventListener('click', () => retryLoadThree());
 
-  $$('.tab').forEach((btn) => btn.addEventListener('click', () => setTab(btn.dataset.tab)));
 }
 
 async function copyText(text, btn) {
@@ -339,18 +338,6 @@ async function copyText(text, btn) {
   btn.textContent = ok ? '복사됨' : '복사 실패';
   clearTimeout(btn._t);
   btn._t = setTimeout(() => { btn.textContent = old; }, 1400);
-}
-
-function setTab(tab) {
-  const sim = tab === 'console';
-  $('tabConsole').hidden = !sim;
-  $('tabLearn').hidden = sim;
-  $$('.tab').forEach((b) => {
-    const on = b.dataset.tab === tab;
-    b.classList.toggle('active', on);
-    b.setAttribute('aria-selected', on ? 'true' : 'false');
-  });
-  if (threeReady) resize3D();
 }
 
 /* ---------- 패킷 ---------- */
@@ -1502,5 +1489,4 @@ buildMatrix();
 buildCues();
 bindEvents();
 refreshUI();
-setTab('console');
 loadThree();

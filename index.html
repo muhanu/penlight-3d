@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0e5f7a">
   <meta name="description" content="r-906 LIVE 응원봉 제어 콘솔 — 색, 점등 패턴, 객석 매트릭스, 무대 조명을 한 화면에서 제어합니다.">
   <title>r-906 LIVE · 응원봉 제어 콘솔</title>
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
   <script type="importmap">
   {
     "imports": {
@@ -34,13 +34,8 @@
       </div>
     </header>
 
-    <nav class="tabs" role="tablist" aria-label="페이지 구분">
-      <button type="button" class="tab active" id="tabBtnConsole" data-tab="console" role="tab" aria-selected="true">콘솔</button>
-      <button type="button" class="tab" id="tabBtnLearn" data-tab="learn" role="tab" aria-selected="false">제어 원리</button>
-    </nav>
-
     <main>
-      <section id="tabConsole" class="tab-page" role="tabpanel">
+      <section id="console">
         <div class="sim-grid">
           <div class="viewer-col">
             <div class="viewer-bar">
@@ -187,48 +182,6 @@
           </section>
         </div>
       </section>
-
-      <section id="tabLearn" class="tab-page" role="tabpanel" hidden>
-        <article class="learn">
-          <h2>제어 원리</h2>
-          <p class="lead">이 콘솔에서 쓰는 값이 실제 콘서트 조명과 응원봉 제어에서 어떻게 만들어지는지 정리했다.</p>
-
-          <h3>1. 색은 RGB 세 채널을 섞어서 만든다</h3>
-          <p>응원봉 안에는 빨강·초록·파랑 LED가 들어 있다. 세 LED의 밝기를 각각 0~255로 정하고 섞으면 거의 모든 색이 나온다. 이게 RGB 값이다. 예를 들어 R=255, G=0, B=0이면 빨강이고, R=34, G=200, B=255면 시안에 가까운 색이다.</p>
-          <p>밝기(Dimmer)는 세 LED를 전체적으로 얼마나 세게 켤지 정하는 값이다. 같은 색이라도 밝기 값만 낮추면 어두워진다. 이 콘솔에서는 RGB(0~255)와 밝기(0~100%)를 따로 두고, 화면 아래 <code>Ch.1~Ch.4</code>에 0~255로 바꿔서 표시한다.</p>
-
-          <h3>2. 무대 조명 표준: DMX-512와 Art-Net</h3>
-          <p>콘서트 조명은 보통 <b>DMX-512</b>(ANSI E1.11)라는 규격으로 제어한다. 케이블 한 가닥에 512개 채널이 지나가고, 채널 하나는 0~255, 즉 8비트 값이다. 조명 기구마다 채널을 몇 개씩 나눠 쓴다. 예를 들면 1번 조명은 Ch.1~Ch.4를 빨강·초록·파랑·밝기로 쓰는 식이다.</p>
-          <p>무대가 멀거나 기구가 많으면 <b>Art-Net</b>으로 DMX 값을 이더넷(UDP 6454번 포트)에 실어 보낸다. 케이블을 수백 가닥 끌지 않고 네트워크 하나로 조명 수백 대를 묶을 수 있어서 편하다.</p>
-          <p>다만 응원봉은 DMX 선을 직접 꽂지 않는다. 중앙 제어기가 DMX 값을 응원봉용 무선 신호로 바꿔서 보내는 구조가 많다. 그래서 이 화면의 DMX 채널은 "제어기가 지금 어떤 값을 들고 있는지"를 보여 주는 쪽이다.</p>
-
-          <h3>3. 응원봉은 무선으로 어떻게 한꺼번에 바뀌나</h3>
-          <p>중앙 제어기(송신기)가 공연장에 RF(보통 2.4GHz 대역)나 BLE 신호를 쏜다. 응원봉마다 고유 번호와 구역 번호가 저장되어 있어서, 자기 구역에 해당하는 명령만 받아 실행한다. 그래서 명령 하나로 수천~수만 개가 동시에 바뀐다.</p>
-          <p>구역을 나눠 두면 A구역은 파랑, B구역은 빨강처럼 다르게 켤 수도 있다. 무대 쪽은 흰색, 뒤쪽은 파랑으로 나오는 연출이 이 방식이다.</p>
-
-          <h3>4. 객석 좌표 매핑과 파도 연출</h3>
-          <p>제어기 안에는 객석을 (구역, 열, 번호)로 나눈 표가 있다. 여기에 무대 기준 좌표를 함께 저장해 두면 "왼쪽부터 오른쪽으로 0.2초씩 늦게 켜라" 같은 명령을 구역마다 다르게 보낼 수 있다.</p>
-          <p>이 콘솔의 기본 화면인 <b>객석 파도</b>는 좌석마다 x좌표 차이만큼 시간을 늦춰서 계산한 것이다. 좌→우는 x좌표 순서대로, 중앙→외곽은 무대 중앙에서의 거리 순서대로 시간차를 둔다. 좌석 수백 개가 각자 같은 패턴 함수를 쓰지만 시작 시각(위상)이 조금씩 다르기 때문에 물결처럼 보인다.</p>
-
-          <h3>5. 점등 패턴은 시간 함수로 만든다</h3>
-          <p>패턴은 결국 "지금 시각 t에서 밝기를 얼마로 할지"를 정하는 함수다. BPM은 1분에 몇 박인지를 나타내므로, 박자 간격은 <code>60 / BPM</code>초이다. BPM 120이면 1박이 0.5초이고, 스트로브는 1박에 4번, 호흡은 2박에 한 번 밝아졌다 어두워진다. 심박은 1박 안에 큰 박동과 작은 박동을 두 번 넣어서 "쿵, 쿵"처럼 보이게 했다.</p>
-
-          <h3>6. 제어 패킷의 생김새</h3>
-          <p>무선으로 보내는 명령은 정해진 순서의 바이트 묶음이다. 이 화면에서는 <code>AA 55</code>(시작 표시), 길이, 전원, 모드 번호, R, G, B, Dimmer, BPM, 매트릭스 번호, 순번, 체크섬 순서로 예시를 만들었다. 체크섬은 앞의 값들을 XOR해서 넣어 두고, 받는 쪽에서 다시 계산해 값이 깨졌는지 확인한다. 실제 제품은 회사마다 프로토콜이 따로 있으므로 이건 구조를 보여 주기 위한 예시다.</p>
-
-          <h3>7. 객석 픽셀 매트릭스</h3>
-          <p>좌석마다 (u, v) 격자 좌표를 하나씩 붙여 두면 객석 전체를 하나의 LED 디스플레이처럼 쓸 수 있다. 하트나 별은 <code>(x²+y²−1)³ − x²y³ &lt; 0</code> 같은 도형 판정식으로, 리플은 중심까지의 거리로, 레인보우는 각도로 색을 정한다.</p>
-          <p>글자 모드는 작은 캔버스에 글자를 그린 다음 점이 찍힌 칸의 좌석만 켠다. 캔버스를 조금씩 옆으로 밀면 글자가 객석 사이를 흘러간다.</p>
-
-          <h3>8. 무대 조명 빔과 자동 쇼 큐</h3>
-          <p>무대 위 조명 빔은 꼭짓점이 조명 기구에 붙은 원뿔로 그린다. 기구마다 회전 각도를 시간에 따라 바꾸면 빔이 무대를 쓸고 지나간다. 자동 쇼는 INTRO → VERSE → CHORUS → ENCORE 순서의 큐를 박 수(마디)만큼 세다가 다음 큐로 넘긴다. 큐가 넘어가면 색, 패턴, BPM, 밝기, 빔이 함께 바뀐다.</p>
-
-          <h3>9. 탭 BPM</h3>
-          <p>두드린 순간의 시각을 기록해 이웃한 두드림 사이 간격의 평균을 구하고, <code>60 / 평균 간격</code>을 반올림하면 BPM이 나온다. 너무 오래 쉬었다가 다시 두드리면 그 앞의 기록은 버린다.</p>
-
-          <p class="ref">참고 · DMX-512: ANSI E1.11 (USITT DMX512-A), 512채널 × 8비트. Art-Net: UDP 6454 포트로 DMX 값을 이더넷에 전송. 응원봉 무선 제어는 제조사별 RF/BLE 프로토콜을 사용.</p>
-        </article>
-      </section>
     </main>
 
     <footer class="site-foot">
@@ -236,6 +189,6 @@
     </footer>
   </div>
   <noscript><p style="text-align:center;padding:12px;">이 페이지는 JavaScript가 필요합니다.</p></noscript>
-  <script type="module" src="app.js?v=6"></script>
+  <script type="module" src="app.js?v=7"></script>
 </body>
 </html>
