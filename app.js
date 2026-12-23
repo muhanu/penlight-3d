@@ -442,7 +442,7 @@ let baseCol = null, tmpCol = null;
 let firstFrameDone = false;
 
 const CAM = {
-  single: { pos: [3.4, 1.3, 8.3], target: [0, 0.05, 0] },
+  single: { pos: [4.3, 1.9, 10.3], target: [0, -0.2, 0] },
   audience: { pos: [0, 8.8, 15.2], target: [0, -0.5, -1.2] }
 };
 

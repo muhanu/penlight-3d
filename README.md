@@ -32,7 +32,7 @@
 
 ## 참고
 
-- Three.js r169 (ESM, CDN: jsdelivr). 모듈 로딩 실패 시 뷰포트에 오류 안내와 새로고침 버튼이 표시됩니다.
+- Three.js r169 (ESM). importmap의 jsdelivr가 실패하면 jsdelivr `+esm` → esm.sh 순서로 자동 재시도하고, 모두 실패하면 뷰포트에 오류 안내와 `다시 시도` 버튼이 표시됩니다.
 - DMX-512(ANSI E1.11), Art-Net(UDP 6454) 개념을 학습용으로 단순화했습니다. 화면의 제어 패킷은 구조를 보여 주기 위한 예시이며 실제 제품의 프로토콜과 다릅니다.
 
 제작: @muhanu
